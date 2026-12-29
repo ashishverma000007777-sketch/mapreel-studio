@@ -481,13 +481,13 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
         gd.line([_ll2px(a[0], a[1], w_meta["z"], w_meta["x0"], w_meta["y0"]),
                  _ll2px(b[0], b[1], w_meta["z"], w_meta["x0"], w_meta["y0"])], fill=255, width=2)
     gh = np.array(gm.filter(ImageFilter.GaussianBlur(4.0)), dtype=np.float32) / 255.0
-    gc = np.array(gm, dtype=np.float32) / 255.0
+    g_core = np.array(gm, dtype=np.float32) / 255.0
     wa = np.array(w_img, dtype=np.float32)
-    wa[:, :, 0] = np.clip(wa[:, :, 0] + gh * 140 + gc * 215, 0, 255)
-    wa[:, :, 1] = np.clip(wa[:, :, 1] + gh * 115 + gc * 200, 0, 255)
-    wa[:, :, 2] = np.clip(wa[:, :, 2] + gh * 58 + gc * 165, 0, 255)
+    wa[:, :, 0] = np.clip(wa[:, :, 0] + gh * 140 + g_core * 215, 0, 255)
+    wa[:, :, 1] = np.clip(wa[:, :, 1] + gh * 115 + g_core * 200, 0, 255)
+    wa[:, :, 2] = np.clip(wa[:, :, 2] + gh * 58 + g_core * 165, 0, 255)
     wa_u8 = wa.astype(np.uint8)
-    del gm, gd, gh, wa, w_img
+    del gm, gd, gh, g_core, wa, w_img
     gc.collect()
     w_web = Image.fromarray(wa_u8)
     del wa_u8
