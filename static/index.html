@@ -604,6 +604,24 @@
       if (saved.order) {
         currentOrderObj = saved.order;
         currentOrder = saved.order.id;
+        // Always sync unpaid restored orders with the server's current live price!
+        if (!saved.unlockToken) {
+          try {
+            const hRes = await fetch('/api/health');
+            if (hRes.ok) {
+              const h = await hRes.json();
+              if (h.price_inr) {
+                currentOrderObj.price_inr = h.price_inr;
+                if (typeof currentOrderObj.upi_uri === 'string') {
+                  currentOrderObj.upi_uri = currentOrderObj.upi_uri.replace(/([?&]am=)\d+/, `$1${h.price_inr}`);
+                }
+                if (typeof currentOrderObj.whatsapp_url === 'string') {
+                  currentOrderObj.whatsapp_url = currentOrderObj.whatsapp_url.replace(/Rs%20\d+/, `Rs%20${h.price_inr}`);
+                }
+              }
+            }
+          } catch (_) {}
+        }
         if (saved.unlockToken) {
           unlockToken = saved.unlockToken;
           currentOrderObj.paid = true;
