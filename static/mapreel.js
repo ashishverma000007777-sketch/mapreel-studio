@@ -1120,7 +1120,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
       for (let y = -520; y <= 520; y += 260) {
-        ctx.fillText('PREVIEW · PAY ₹99 TO UNLOCK', 0, y);
+        ctx.fillText('PREVIEW · PAY ₹49 TO UNLOCK', 0, y);
       }
       ctx.restore();
     }

@@ -26,7 +26,7 @@ JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", str(24 * 3600)))
 # Offline UPI payment config (override in Render -> Environment Variables if needed)
 UPI_ID = os.getenv("UPI_ID", "ankushv00-7@oksbi").strip()
 PAY_NAME = os.getenv("PAY_NAME", "Ankush Verma").strip()
-PRICE_INR = int(os.getenv("PRICE_INR", "99"))
+PRICE_INR = int(os.getenv("PRICE_INR", "49"))
 WHATSAPP_NUMBER = re.sub(r"\D", "", os.getenv("WHATSAPP_NUMBER", "7009765032"))
 if len(WHATSAPP_NUMBER) == 10:
     WHATSAPP_NUMBER = "91" + WHATSAPP_NUMBER

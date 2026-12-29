@@ -133,7 +133,7 @@
     <header>
       <div class="badge">3D Terrain Journal · Instant Browser Render</div>
       <h1>Turn Your Year into a <span>Map Reel</span></h1>
-      <p>Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <b>₹99</b> via UPI.</p>
+      <p>Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> Launch Offer via UPI.</p>
     </header>
 
     <div class="card demoBox">
@@ -207,20 +207,20 @@
     <div id="previewCard" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong id="previewHeading">Live Preview Ready (No Queue!)</strong>
-        <span id="priceBadge" class="gold" style="font-weight:900;">₹99</span>
+        <span id="priceBadge" class="gold" style="font-weight:900;">₹49</span>
       </div>
       <canvas id="reelCanvas"></canvas>
 
       <!-- LOCKED PAYWALL CONTROLS -->
       <div id="paySection">
         <p style="font-size:13px;color:var(--muted);text-align:center;">
-          Order ID: <b id="jobIdTxt" style="color:var(--text);"></b> · Pay <b id="payAmtTxt">₹99</b> via UPI, then submit your 12-digit UTR to unlock clean HD export.
+          Order ID: <b id="jobIdTxt" style="color:var(--text);"></b> · Pay <b id="payAmtTxt">₹49</b> via UPI, then submit your 12-digit UTR to unlock clean HD export.
         </p>
 
         <div class="qrBox"><img src="/static/upi_qr.png" alt="UPI QR Code"></div>
         <p style="font-size:13px;color:var(--muted);text-align:center;">Ankush Verma · UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
 
-        <a id="upiBtn" class="btn btn-upi">Pay ₹99 via GPay / PhonePe / Paytm</a>
+        <a id="upiBtn" class="btn btn-upi">Pay ₹49 via GPay / PhonePe / Paytm</a>
 
         <label for="utrInput">Enter UPI UTR / Reference Number after paying</label>
         <input id="utrInput" type="text" maxlength="22" placeholder="e.g. 436123456789">
@@ -261,7 +261,7 @@
     </footer>
   </div>
 
-  <script src="/static/mapreel.js?v=5"></script>
+  <script src="/static/mapreel.js?v=6"></script>
   <script>
     const drop = document.getElementById('drop');
     const fileInput = document.getElementById('fileInput');
