@@ -141,6 +141,24 @@
     .fbHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; }
     .fbText { font-size: 13.5px; color: #dce8ff; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
     .err { color: #ff8aa8; background: rgba(255, 92, 158, 0.1); padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      background: rgba(10, 17, 32, 0.9); border: 1px solid var(--line);
+      border-radius: 16px; padding: 6px; margin-bottom: 18px;
+    }
+    .tabBtn {
+      border: 0; border-radius: 12px; padding: 12px 10px;
+      font-size: 14px; font-weight: 800; cursor: pointer;
+      background: transparent; color: var(--muted); transition: .18s ease;
+    }
+    .tabBtn.active {
+      background: linear-gradient(90deg, #00d4ff, #42ffb2); color: #03101d;
+    }
+    .tabBtn.wa.active {
+      background: linear-gradient(90deg, #25d366, #c8ff00); color: #051408;
+    }
+    .drop.wa { border-color: rgba(37, 211, 102, 0.5); background: rgba(37, 211, 102, 0.04); }
+    .drop.wa:hover, .drop.wa.drag { border-color: #25d366; background: rgba(37, 211, 102, 0.12); }
     .hidden { display: none; }
     footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
     @media (max-width: 520px) { .row, .helpRow { grid-template-columns: 1fr; } .stat b { font-size: 20px; } }
@@ -149,34 +167,61 @@
 <body>
   <div class="wrap">
     <header>
-      <div class="badge">3D Terrain Journal · Instant Browser Render</div>
-      <h1>Turn Your Year into a <span>Map Reel</span></h1>
-      <p>Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> Launch Offer via UPI.</p>
+      <div id="heroBadge" class="badge">3D Terrain Journal · Instant Browser Render</div>
+      <h1 id="heroTitle">Turn Your Year into a <span>Map Reel</span></h1>
+      <p id="heroSub">Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> Launch Offer via UPI.</p>
     </header>
 
-    <div class="card demoBox">
-      <strong style="font-size:14px;color:var(--gold);letter-spacing:.04em;text-transform:uppercase;">10-Sec Sample Output</strong>
-      <video src="/static/demo_10s.mp4" poster="/static/demo_poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
-      <small>3D Himalayan relief · One-by-one live route zoom · No watermark after unlock</small>
+    <div class="tabs" role="tablist">
+      <button id="tabMap" type="button" class="tabBtn active" role="tab" aria-selected="true">🗺️ Map Reel</button>
+      <button id="tabWa" type="button" class="tabBtn wa" role="tab" aria-selected="false">💬 WhatsApp Wrapped</button>
     </div>
 
-    <div class="card">
-      <div id="drop" class="drop">
-        <strong>Drop Timeline.json here or tap to choose</strong>
-        <small>Processed 100% locally in your browser · Never uploaded to any server</small>
-        <input id="fileInput" type="file" accept=".json,application/json">
+    <div id="mapTabBody">
+      <div class="card demoBox">
+        <strong style="font-size:14px;color:var(--gold);letter-spacing:.04em;text-transform:uppercase;">10-Sec Sample Output</strong>
+        <video src="/static/demo_10s.mp4" poster="/static/demo_poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+        <small>3D Himalayan relief · One-by-one live route zoom · No watermark after unlock</small>
       </div>
-      <div class="helpRow">
-        <a class="btn-help" href="__TUTORIAL_VIDEO_URL__" target="_blank" rel="noopener">▶ How to Get JSON (Video)</a>
-        <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">Need Help? WhatsApp Us</a>
+
+      <div class="card">
+        <div id="drop" class="drop">
+          <strong>Drop Timeline.json here or tap to choose</strong>
+          <small>Processed 100% locally in your browser · Never uploaded to any server</small>
+          <input id="fileInput" type="file" accept=".json,application/json">
+        </div>
+        <div class="helpRow">
+          <a class="btn-help" href="__TUTORIAL_VIDEO_URL__" target="_blank" rel="noopener">▶ How to Get JSON (Video)</a>
+          <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">Need Help? WhatsApp Us</a>
+        </div>
+        <details class="guideBox">
+          <summary>Quick Steps: Where to export Timeline.json?</summary>
+          <p><b>Android:</b> Settings → Location → Location services → Timeline → Export Timeline data → Save (Downloads).</p>
+          <p><b>iPhone:</b> Google Maps → Profile icon → Settings → Location & Privacy → Export Timeline data → Save to Files.</p>
+        </details>
       </div>
-      <details class="guideBox">
-        <summary>Quick Steps: Where to export Timeline.json?</summary>
-        <p><b>Android:</b> Settings → Location → Location services → Timeline → Export Timeline data → Save (Downloads).</p>
-        <p><b>iPhone:</b> Google Maps → Profile icon → Settings → Location & Privacy → Export Timeline data → Save to Files.</p>
-      </details>
-      <div id="err" class="err hidden"></div>
     </div>
+
+    <div id="waTabBody" class="hidden">
+      <div class="card">
+        <div id="waDrop" class="drop wa">
+          <strong>Drop WhatsApp Chat .txt here or tap to choose</strong>
+          <small>100% private — your chat NEVER leaves your phone · Android & iPhone supported</small>
+          <input id="waFileInput" type="file" accept=".txt,text/plain">
+        </div>
+        <div class="helpRow">
+          <button id="waDemoBtn" type="button" class="btn-help" style="cursor:pointer;border-color:rgba(200,255,0,0.45);color:#c8ff00;">⚡ Try Sample Demo Chat</button>
+          <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">Need Help? WhatsApp Us</a>
+        </div>
+        <details class="guideBox" open>
+          <summary>5-Second Export Steps (Super Easy!)</summary>
+          <p><b>Android:</b> Open chat → <b>⋮</b> → More → <b>Export chat</b> → <b>Without media</b> → Save `.txt`.</p>
+          <p><b>iPhone:</b> Open chat → Tap contact/group name → <b>Export chat</b> → <b>Without media</b> → Save to Files (if `.zip`, open it to get `.txt`).</p>
+        </details>
+      </div>
+    </div>
+
+    <div id="err" class="err hidden" style="margin-bottom:14px;"></div>
 
     <div id="statsCard" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -184,9 +229,9 @@
         <span id="dateRange" style="font-size:12px;color:var(--muted);"></span>
       </div>
       <div class="grid">
-        <div class="stat"><b id="sKm" class="cyan">0</b><span>km travelled</span></div>
-        <div class="stat"><b id="sTrips" class="pink">0</b><span>trips</span></div>
-        <div class="stat"><b id="sEarth" class="gold">0%</b><span>around Earth</span></div>
+        <div class="stat"><b id="sKm" class="cyan">0</b><span id="sKmLbl">km travelled</span></div>
+        <div class="stat"><b id="sTrips" class="pink">0</b><span id="sTripsLbl">trips</span></div>
+        <div class="stat"><b id="sEarth" class="gold">0%</b><span id="sEarthLbl">around Earth</span></div>
       </div>
       <div class="cities" id="cityChips"></div>
 
@@ -303,7 +348,14 @@
   </div>
 
   <script src="/static/mapreel.js?v=9"></script>
+  <script src="/static/whatsapp.js?v=1"></script>
   <script>
+    const tabMap = document.getElementById('tabMap');
+    const tabWa = document.getElementById('tabWa');
+    const mapTabBody = document.getElementById('mapTabBody');
+    const waTabBody = document.getElementById('waTabBody');
+    const waDrop = document.getElementById('waDrop');
+    const waFileInput = document.getElementById('waFileInput');
     const drop = document.getElementById('drop');
     const fileInput = document.getElementById('fileInput');
     const errBox = document.getElementById('err');
@@ -318,6 +370,7 @@
     const exportBtn = document.getElementById('exportBtn');
     const canvas = document.getElementById('reelCanvas');
 
+    let activeTab = 'map';
     let parsedData = null;
     let engine = null;
     let currentOrder = null;
@@ -326,6 +379,49 @@
     let unlockToken = null;
     let lastBlobUrl = null;
     let lastExport = null;
+
+    function syncControlsForTab(tab) {
+      const durEl = document.getElementById('dur');
+      const musEl = document.getElementById('music');
+      if (tab === 'wa') {
+        document.getElementById('heroBadge').textContent = 'Viral Chat Wrapped · 5-Second Export';
+        document.getElementById('heroTitle').innerHTML = 'Turn Your Chat into a <span style="color:#25d366">Viral Wrapped</span>';
+        document.getElementById('heroSub').innerHTML = 'Your WhatsApp <b>.txt</b> stays 100% private & renders right in your browser (receipt, 24h clock, who texts first). Unlock clean HD export for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> via UPI.';
+        durEl.innerHTML = '<option value="24">24 sec (Snappy)</option><option value="30" selected>30 sec (Recommended)</option>';
+        musEl.innerHTML = '<option value="wrapped_beat" selected>Wrapped Beat (128 BPM)</option><option value="chill">Late Night Chill</option><option value="none">No Audio (Add on IG)</option>';
+        document.getElementById('punch').placeholder = 'e.g. Aarav carried 58% of the chat';
+      } else {
+        document.getElementById('heroBadge').textContent = '3D Terrain Journal · Instant Browser Render';
+        document.getElementById('heroTitle').innerHTML = 'Turn Your Year into a <span>Map Reel</span>';
+        document.getElementById('heroSub').innerHTML = 'Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> Launch Offer via UPI.';
+        durEl.innerHTML = '<option value="30">30 sec (Fast)</option><option value="45" selected>45 sec (Recommended)</option><option value="60">60 sec (Extended)</option>';
+        musEl.innerHTML = '<option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option><option value="cinematic">Cinematic Travel Pulse</option><option value="none">No Audio (Add on IG)</option>';
+        document.getElementById('punch').placeholder = '...and yes, most of those were Delhi';
+      }
+    }
+
+    function switchTab(tab, keepState = false) {
+      if (tab === activeTab && !keepState) return;
+      activeTab = tab;
+      tabMap.classList.toggle('active', tab === 'map');
+      tabWa.classList.toggle('active', tab === 'wa');
+      tabMap.setAttribute('aria-selected', tab === 'map' ? 'true' : 'false');
+      tabWa.setAttribute('aria-selected', tab === 'wa' ? 'true' : 'false');
+      mapTabBody.classList.toggle('hidden', tab !== 'map');
+      waTabBody.classList.toggle('hidden', tab !== 'wa');
+      syncControlsForTab(tab);
+      clearErr();
+      if (!keepState) {
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        if (engine) { engine.stopPreview(); engine = null; }
+        parsedData = null; currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
+        statsCard.classList.add('hidden'); progCard.classList.add('hidden');
+        previewCard.classList.add('hidden'); doneCard.classList.add('hidden');
+        renderBtn.textContent = 'Generate Instant Preview';
+      }
+    }
+    tabMap.onclick = () => switchTab('map');
+    tabWa.onclick = () => switchTab('wa');
 
     // IndexedDB cache so refresh never loses parsed Timeline, preview, or unlocked payment
     const IDB_NAME = 'mapreel_cache';
@@ -391,6 +487,7 @@
     function saveSession() {
       if (!parsedData) return;
       cacheSet('session', {
+        mode: activeTab,
         parsedData,
         order: currentOrderObj,
         unlockToken,
@@ -401,22 +498,44 @@
       });
     }
     function showStats(s) {
-      document.getElementById('yrLabel').textContent = `${s.year} Summary · Home: ${s.home_name}`;
-      document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
-      document.getElementById('sKm').textContent = s.total_km.toLocaleString();
-      document.getElementById('sTrips').textContent = s.trips.toLocaleString();
-      document.getElementById('sEarth').textContent = `${s.pct_earth}%`;
+      const isWa = parsedData && parsedData.mode === 'whatsapp';
       const chips = document.getElementById('cityChips'); chips.innerHTML = '';
-      (s.top_cities || []).forEach(c => {
-        const el = document.createElement('span'); el.className = 'chip';
-        el.textContent = `${c.name} (${c.visits})`; chips.appendChild(el);
-      });
+      if (isWa) {
+        document.getElementById('yrLabel').textContent = `${s.year} · ${parsedData.chatTitle}`;
+        document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
+        document.getElementById('sKm').textContent = s.total_msgs.toLocaleString();
+        document.getElementById('sKmLbl').textContent = 'messages';
+        document.getElementById('sTrips').textContent = s.total_words.toLocaleString();
+        document.getElementById('sTripsLbl').textContent = 'words';
+        document.getElementById('sEarth').textContent = `${s.longest_streak}d`;
+        document.getElementById('sEarthLbl').textContent = 'longest streak';
+        (s.top_senders || []).forEach(c => {
+          const el = document.createElement('span'); el.className = 'chip';
+          el.textContent = `${c.name}: ${c.pct}% (${c.count.toLocaleString()})`; chips.appendChild(el);
+        });
+        const pk = document.createElement('span'); pk.className = 'chip';
+        pk.textContent = `Peak: ${s.peak_hour_label}`; chips.appendChild(pk);
+      } else {
+        document.getElementById('yrLabel').textContent = `${s.year} Summary · Home: ${s.home_name}`;
+        document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
+        document.getElementById('sKm').textContent = s.total_km.toLocaleString();
+        document.getElementById('sKmLbl').textContent = 'km travelled';
+        document.getElementById('sTrips').textContent = s.trips.toLocaleString();
+        document.getElementById('sTripsLbl').textContent = 'trips';
+        document.getElementById('sEarth').textContent = `${s.pct_earth}%`;
+        document.getElementById('sEarthLbl').textContent = 'around Earth';
+        (s.top_cities || []).forEach(c => {
+          const el = document.createElement('span'); el.className = 'chip';
+          el.textContent = `${c.name} (${c.visits})`; chips.appendChild(el);
+        });
+      }
       statsCard.classList.remove('hidden');
     }
     function showExportedVideo(blob, ext) {
       if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
       lastBlobUrl = URL.createObjectURL(blob);
-      const fname = `mapreel_${currentOrder || 'reel'}.${ext}`;
+      const prefix = activeTab === 'wa' ? 'whatsapp_wrapped' : 'mapreel';
+      const fname = `${prefix}_${currentOrder || 'reel'}.${ext}`;
       const dl = document.getElementById('dlLink');
       dl.href = lastBlobUrl;
       dl.download = fname;
@@ -443,6 +562,49 @@
     drop.ondragleave = () => drop.classList.remove('drag');
     drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); };
     fileInput.onchange = () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); };
+
+    waDrop.onclick = () => waFileInput.click();
+    waDrop.ondragover = e => { e.preventDefault(); waDrop.classList.add('drag'); };
+    waDrop.ondragleave = () => waDrop.classList.remove('drag');
+    waDrop.ondrop = e => { e.preventDefault(); waDrop.classList.remove('drag'); if (e.dataTransfer.files[0]) handleWaFile(e.dataTransfer.files[0]); };
+    waFileInput.onchange = () => { if (waFileInput.files[0]) handleWaFile(waFileInput.files[0]); };
+    document.getElementById('waDemoBtn').onclick = () => loadWaParsed(WhatsAppWrapped.makeSampleChat());
+
+    async function loadWaParsed(nextParsed) {
+      clearErr();
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (engine) { engine.stopPreview(); engine = null; }
+      statsCard.classList.add('hidden'); progCard.classList.add('hidden');
+      previewCard.classList.add('hidden'); doneCard.classList.add('hidden');
+      const sameAsCurrent = parsedData && parsedData.file_hash && parsedData.file_hash === nextParsed.file_hash;
+      parsedData = nextParsed;
+      const paidLic = getPaidLicense(parsedData.file_hash);
+      if (paidLic) {
+        currentOrder = paidLic.orderId;
+        currentOrderObj = paidLic.order || { id: paidLic.orderId, paid: true, unlock_token: paidLic.unlockToken };
+        unlockToken = paidLic.unlockToken;
+      } else if (!sameAsCurrent) {
+        currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
+        await cacheClear();
+      }
+      document.getElementById('punch').value = parsedData.stats.default_punchline || '';
+      showStats(parsedData.stats);
+      saveSession();
+      renderBtn.textContent = paidLic ? 'Already Paid — Generate & Download (Free)' : 'Generate Instant Preview';
+    }
+
+    async function handleWaFile(file) {
+      clearErr();
+      const strong = waDrop.querySelector('strong');
+      try {
+        const nextParsed = await WhatsAppWrapped.parseWhatsAppChat(file, msg => { strong.textContent = msg; });
+        await loadWaParsed(nextParsed);
+      } catch (e) {
+        showErr(e.message || 'Could not parse WhatsApp chat .txt file.');
+      } finally {
+        strong.textContent = 'Drop WhatsApp Chat .txt here or tap to choose';
+      }
+    }
 
     async function handleFile(file) {
       clearErr();
@@ -559,7 +721,8 @@
             });
 
         if (engine) engine.stopPreview();
-        engine = new MapReel.MapReelEngine(canvas, parsedData, {
+        const EngineCls = (parsedData.mode === 'whatsapp') ? WhatsAppWrapped.WhatsAppReelEngine : MapReel.MapReelEngine;
+        engine = new EngineCls(canvas, parsedData, {
           duration: Number(document.getElementById('dur').value),
           music: document.getElementById('music').value,
           punchline: document.getElementById('punch').value.trim(),
@@ -753,8 +916,10 @@
       const saved = await cacheGet('session');
       if (!saved || !saved.parsedData) return;
       parsedData = saved.parsedData;
-      document.getElementById('dur').value = saved.duration || '30';
-      document.getElementById('music').value = saved.music || 'punjabi_fast';
+      const savedMode = saved.mode || (parsedData.mode === 'whatsapp' ? 'wa' : 'map');
+      switchTab(savedMode, true);
+      document.getElementById('dur').value = saved.duration || (savedMode === 'wa' ? '30' : '45');
+      document.getElementById('music').value = saved.music || (savedMode === 'wa' ? 'wrapped_beat' : 'punjabi_fast');
       document.getElementById('punch').value = saved.punchline || parsedData.stats.default_punchline || '';
       showStats(parsedData.stats);
 
@@ -795,7 +960,8 @@
         document.getElementById('stageTxt').textContent = 'Restoring your saved reel...';
         document.getElementById('barFill').style.width = '50%';
         try {
-          engine = new MapReel.MapReelEngine(canvas, parsedData, {
+          const EngineCls = (parsedData.mode === 'whatsapp') ? WhatsAppWrapped.WhatsAppReelEngine : MapReel.MapReelEngine;
+          engine = new EngineCls(canvas, parsedData, {
             duration: Number(document.getElementById('dur').value),
             music: document.getElementById('music').value,
             punchline: document.getElementById('punch').value.trim(),
