@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MapReel Studio — Turn Your Google Timeline into a 3D Map Reel</title>
+  <style>
+    :root {
+      --bg: #030711;
+      --card: rgba(12, 20, 38, 0.86);
+      --line: rgba(120, 190, 255, 0.2);
+      --cyan: #22e6ff;
+      --pink: #ff5c9e;
+      --gold: #ffe04d;
+      --text: #f3f7ff;
+      --muted: #98a9c8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 520px at 50% -180px, rgba(34, 148, 255, 0.35), transparent 62%),
+        radial-gradient(800px 420px at 85% 95%, rgba(255, 92, 158, 0.14), transparent 55%),
+        var(--bg);
+      min-height: 100vh;
+      padding: 28px 16px 56px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 26px; }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(34, 230, 255, 0.08);
+      color: var(--cyan); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: clamp(28px, 6vw, 44px); font-weight: 900; letter-spacing: -.02em; line-height: 1.08; }
+    h1 span { color: var(--cyan); }
+    header p { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.5; }
+    .card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: 20px; padding: 22px; margin-bottom: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .drop {
+      border: 2px dashed rgba(34, 230, 255, 0.42); border-radius: 16px;
+      padding: 36px 18px; text-align: center; cursor: pointer;
+      transition: .2s ease; background: rgba(34, 230, 255, 0.03);
+    }
+    .drop:hover, .drop.drag { border-color: var(--cyan); background: rgba(34, 230, 255, 0.09); }
+    .drop strong { display: block; font-size: 17px; margin-bottom: 6px; }
+    .drop small { color: var(--muted); font-size: 13px; }
+    input[type=file] { display: none; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    .stat {
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px; padding: 12px; text-align: center;
+    }
+    .stat b { display: block; font-size: 24px; font-weight: 900; }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .pink { color: var(--pink); } .cyan { color: var(--cyan); } .gold { color: var(--gold); }
+    .cities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07); color: #dce8ff;
+    }
+    label { display: block; font-size: 13px; font-weight: 700; color: #cfe0ff; margin: 14px 0 6px; }
+    select, input[type=text] {
+      width: 100%; background: rgba(5, 11, 24, 0.9); color: var(--text);
+      border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; font-size: 14px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn {
+      width: 100%; margin-top: 18px; border: 0; border-radius: 14px; padding: 14px;
+      font-size: 15px; font-weight: 800; cursor: pointer;
+      background: linear-gradient(90deg, #00d4ff, #42ffb2); color: #03101d;
+      transition: transform .12s ease, opacity .15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .btn-ghost {
+      display: inline-block; text-align: center; text-decoration: none;
+      margin-top: 12px; padding: 12px 16px; border-radius: 12px; width: 100%;
+      background: rgba(255, 255, 255, 0.08); color: var(--text); font-weight: 700;
+      border: 1px solid var(--line); cursor: pointer;
+    }
+    .bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 12px 0 8px; }
+    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .3s ease; }
+    .status { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+    video { width: 100%; max-height: 540px; border-radius: 14px; background: #000; margin-top: 10px; }
+    .err { color: #ff8aa8; background: rgba(255, 92, 158, 0.1); padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; }
+    .hidden { display: none; }
+    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } .stat b { font-size: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="badge">Curved 3D Globe · Live Path Trace</div>
+      <h1>Turn Your Year into a <span>Map Reel</span></h1>
+      <p>Upload your Google Maps <b>Timeline.json</b> — get a vertical 1080×1920 reel with live local tracing, neon route beams & fast Punjabi dhol beats.</p>
+    </header>
+
+    <div class="card">
+      <div id="drop" class="drop">
+        <strong>Drop Timeline.json here or tap to choose</strong>
+        <small>Supports Android <code>semanticSegments</code> & legacy <code>timelineObjects</code> · Auto-deleted after 2 hrs</small>
+        <input id="fileInput" type="file" accept=".json,application/json">
+      </div>
+      <div id="err" class="err hidden"></div>
+    </div>
+
+    <div id="statsCard" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong id="yrLabel">Your Year</strong>
+        <span id="dateRange" style="font-size:12px;color:var(--muted);"></span>
+      </div>
+      <div class="grid">
+        <div class="stat"><b id="sKm" class="cyan">0</b><span>km travelled</span></div>
+        <div class="stat"><b id="sTrips" class="pink">0</b><span>trips</span></div>
+        <div class="stat"><b id="sEarth" class="gold">0%</b><span>around Earth</span></div>
+      </div>
+      <div class="cities" id="cityChips"></div>
+
+      <div class="row">
+        <div>
+          <label for="dur">Reel Duration</label>
+          <select id="dur">
+            <option value="30">30 sec (Fast)</option>
+            <option value="45" selected>45 sec (Recommended)</option>
+            <option value="60">60 sec (Extended)</option>
+          </select>
+        </div>
+        <div>
+          <label for="music">Soundtrack</label>
+          <select id="music">
+            <option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option>
+            <option value="cinematic">Cinematic Travel Pulse</option>
+            <option value="none">No Audio (Add on IG)</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="punch">Bottom Punchline Pill</label>
+      <input id="punch" type="text" maxlength="80" placeholder="...and yes, most of those were Delhi">
+
+      <button id="renderBtn" class="btn">Generate 1080×1920 Reel</button>
+    </div>
+
+    <div id="progCard" class="card hidden">
+      <strong id="progTitle">Rendering your reel...</strong>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="status"><span id="stageTxt">Queued</span><span id="pctTxt">0%</span></div>
+    </div>
+
+    <div id="doneCard" class="card hidden">
+      <strong>Your reel is ready!</strong>
+      <video id="vid" controls playsinline></video>
+      <a id="dlLink" class="btn" style="display:block;text-align:center;text-decoration:none;">Download MP4</a>
+      <button id="delBtn" class="btn-ghost">Delete My Data Now</button>
+    </div>
+
+    <footer>Raw JSON is deleted right after parsing · Rendered MP4s auto-expire in 2 hours.</footer>
+  </div>
+
+  <script>
+    const drop = document.getElementById('drop');
+    const fileInput = document.getElementById('fileInput');
+    const errBox = document.getElementById('err');
+    const statsCard = document.getElementById('statsCard');
+    const progCard = document.getElementById('progCard');
+    const doneCard = document.getElementById('doneCard');
+    const renderBtn = document.getElementById('renderBtn');
+    let currentJob = null, pollTimer = null;
+
+    const STAGE_LABELS = {
+      queued: 'Waiting in render queue...',
+      generating_audio: 'Generating beat soundtrack...',
+      fetching_map: 'Fetching satellite imagery & borders...',
+      tracing_local: 'Tracing home-city GPS paths line by line...',
+      rendering_tour: 'Rendering zoom-in tour & globe finale...',
+      encoding: 'Encoding H.264/AAC vertical MP4...',
+      done: 'Complete!'
+    };
+
+    function showErr(msg) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
+    function clearErr() { errBox.classList.add('hidden'); }
+
+    drop.onclick = () => fileInput.click();
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
+    drop.ondragleave = () => drop.classList.remove('drag');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
+    fileInput.onchange = () => { if (fileInput.files[0]) upload(fileInput.files[0]); };
+
+    async function upload(file) {
+      clearErr();
+      if (pollTimer) clearInterval(pollTimer);
+      statsCard.classList.add('hidden'); progCard.classList.add('hidden'); doneCard.classList.add('hidden');
+      drop.querySelector('strong').textContent = `Analyzing ${file.name}...`;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        currentJob = data.job_id;
+        const s = data.stats;
+        document.getElementById('yrLabel').textContent = `${s.year} Summary · Home: ${s.home_name}`;
+        document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
+        document.getElementById('sKm').textContent = s.total_km.toLocaleString();
+        document.getElementById('sTrips').textContent = s.trips.toLocaleString();
+        document.getElementById('sEarth').textContent = `${s.pct_earth}%`;
+        document.getElementById('punch').value = s.default_punchline || '';
+        const chips = document.getElementById('cityChips');
+        chips.innerHTML = '';
+        (s.top_cities || []).forEach(c => {
+          const el = document.createElement('span');
+          el.className = 'chip';
+          el.textContent = `${c.name} (${c.visits})`;
+          chips.appendChild(el);
+        });
+        statsCard.classList.remove('hidden');
+      } catch (e) {
+        showErr(e.message);
+      } finally {
+        drop.querySelector('strong').textContent = 'Drop Timeline.json here or tap to choose';
+      }
+    }
+
+    renderBtn.onclick = async () => {
+      if (!currentJob) return;
+      clearErr();
+      renderBtn.disabled = true;
+      progCard.classList.remove('hidden'); doneCard.classList.add('hidden');
+      const fd = new FormData();
+      fd.append('duration', document.getElementById('dur').value);
+      fd.append('music', document.getElementById('music').value);
+      fd.append('punchline', document.getElementById('punch').value);
+      fd.append('watermark', 'true');
+      try {
+        const res = await fetch(`/api/render/${currentJob}`, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Could not start render');
+        pollTimer = setInterval(pollJob, 1500);
+      } catch (e) {
+        showErr(e.message); renderBtn.disabled = false;
+      }
+    };
+
+    async function pollJob() {
+      if (!currentJob) return;
+      try {
+        const res = await fetch(`/api/jobs/${currentJob}`);
+        if (!res.ok) return;
+        const j = await res.json();
+        document.getElementById('barFill').style.width = `${j.progress || 0}%`;
+        document.getElementById('pctTxt').textContent = `${j.progress || 0}%`;
+        document.getElementById('stageTxt').textContent = STAGE_LABELS[j.stage] || j.stage;
+        if (j.status === 'done') {
+          clearInterval(pollTimer); renderBtn.disabled = false;
+          progCard.classList.add('hidden'); doneCard.classList.remove('hidden');
+          document.getElementById('vid').src = j.video_url;
+          const dl = document.getElementById('dlLink');
+          dl.href = j.video_url;
+          dl.textContent = `Download MP4 (${j.size_mb || '?'} MB)`;
+        } else if (j.status === 'error') {
+          clearInterval(pollTimer); renderBtn.disabled = false;
+          showErr(`Render error: ${j.error}`);
+        }
+      } catch {}
+    }
+
+    document.getElementById('delBtn').onclick = async () => {
+      if (!currentJob) return;
+      await fetch(`/api/jobs/${currentJob}`, { method: 'DELETE' });
+      currentJob = null;
+      doneCard.classList.add('hidden'); statsCard.classList.add('hidden');
+    };
+  </script>
+</body>
+</html>
