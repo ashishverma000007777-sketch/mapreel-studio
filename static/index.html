@@ -170,7 +170,7 @@
       </p>
 
       <div class="qrBox"><img id="qrImg" alt="UPI QR Code"></div>
-      <p style="font-size:12px;color:var(--muted);text-align:center;">UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
+      <p style="font-size:13px;color:var(--muted);text-align:center;">Ankush Verma · UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
 
       <a id="upiBtn" class="btn btn-upi">Pay ₹99 via GPay / PhonePe / Paytm</a>
 
@@ -302,7 +302,7 @@
       document.getElementById('upiIdTxt').textContent = j.upi_id;
       document.getElementById('upiBtn').href = j.upi_uri;
       document.getElementById('upiBtn').textContent = `Pay ₹${j.price_inr} via GPay / PhonePe / Paytm`;
-      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(j.upi_uri)}`;
+      const qrUrl = '/static/upi_qr.png';
       const qrImg = document.getElementById('qrImg');
       if (qrImg.dataset.job !== j.id) { qrImg.src = qrUrl; qrImg.dataset.job = j.id; }
       const pImg = document.getElementById('posterImg');

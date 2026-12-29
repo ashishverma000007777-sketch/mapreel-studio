@@ -28,9 +28,9 @@ INDEX_FILE = JOBS_DIR / "jobs_index.json"
 MAX_UPLOAD_BYTES = 180 * 1024 * 1024
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", str(6 * 3600)))
 
-# Offline UPI payment config (set in Render -> Environment Variables)
-UPI_ID = os.getenv("UPI_ID", "YOUR_UPI_ID@upi").strip()
-PAY_NAME = os.getenv("PAY_NAME", "MapReel Studio").strip()
+# Offline UPI payment config (override in Render -> Environment Variables if needed)
+UPI_ID = os.getenv("UPI_ID", "ankushv00-7@oksbi").strip()
+PAY_NAME = os.getenv("PAY_NAME", "Ankush Verma").strip()
 PRICE_INR = int(os.getenv("PRICE_INR", "99"))
 WHATSAPP_NUMBER = re.sub(r"\D", "", os.getenv("WHATSAPP_NUMBER", ""))
 ADMIN_KEY = os.getenv("ADMIN_KEY", "").strip()
