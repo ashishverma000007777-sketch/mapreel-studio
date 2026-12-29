@@ -261,7 +261,7 @@
     </footer>
   </div>
 
-  <script src="/static/mapreel.js?v=6"></script>
+  <script src="/static/mapreel.js?v=7"></script>
   <script>
     const drop = document.getElementById('drop');
     const fileInput = document.getElementById('fileInput');
@@ -397,6 +397,11 @@
         currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
         await cacheClear();
         const s = parsedData.stats;
+        // Auto-select 60 sec for big 15,000+ km or multi-trip timelines so pacing stays calm & readable
+        const durEl = document.getElementById('dur');
+        if (s.total_km >= 15000 || s.trips >= 150 || (parsedData.legs && parsedData.legs.length >= 30)) {
+          durEl.value = '60';
+        }
         document.getElementById('punch').value = s.default_punchline || '';
         showStats(s);
         saveSession();

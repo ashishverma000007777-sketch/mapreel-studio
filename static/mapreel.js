@@ -811,16 +811,55 @@
       // Map city name -> [lat, lon]
       this.coords = {};
       for (const h of parsed.hubs) this.coords[h.name] = [h.lat, h.lon];
-      this.legs = Array.isArray(parsed.legs) ? parsed.legs.filter(l => this.coords[l.from] && this.coords[l.to]) : [];
+      const allLegs = Array.isArray(parsed.legs) ? parsed.legs.filter(l => this.coords[l.from] && this.coords[l.to]) : [];
+      // Pace-safe smart compression: prevent 20,000+ km timelines from flashing by too fast!
+      // Keeps every unique city first visit + key flights while capping visual legs to match duration (~1.2–2.2s/leg).
+      const maxPlayLegs = Math.max(10, Math.round(this.dur * 0.52)); // 30s->16, 45s->23, 60s->31
+      if (allLegs.length > maxPlayLegs) {
+        const keep = new Set();
+        const seenDest = new Set();
+        for (let i = 0; i < allLegs.length; i++) {
+          if (!seenDest.has(allLegs[i].to)) { seenDest.add(allLegs[i].to); keep.add(i); }
+        }
+        // Prioritize international & long flights
+        const flightIdxs = allLegs
+          .map((l, i) => ({ i, km: l.km || 0, prio: l.intl ? 2 : (l.mode === 'flight' ? 1 : 0) }))
+          .filter(x => x.prio > 0 && !keep.has(x.i))
+          .sort((a, b) => b.prio - a.prio || b.km - a.km);
+        for (const f of flightIdxs) {
+          if (keep.size >= maxPlayLegs) break;
+          keep.add(f.i);
+        }
+        // Fill remaining slots evenly across the year (keeps real chronological rhythm!)
+        if (keep.size < maxPlayLegs) {
+          const need = maxPlayLegs - keep.size;
+          const step = allLegs.length / need;
+          for (let k = 0; k < need; k++) {
+            const idx = Math.min(allLegs.length - 1, Math.floor(k * step));
+            keep.add(idx);
+          }
+        }
+        // Never keep more than maxPlayLegs even if lots of unique cities (trim lowest-km non-flight repeats first)
+        let keptArr = [...keep].sort((a, b) => a - b);
+        if (keptArr.length > maxPlayLegs) {
+          const scored = keptArr.map(i => ({ i, s: (allLegs[i].intl ? 1e6 : (allLegs[i].mode === 'flight' ? 1e5 : (allLegs[i].km || 0))) }));
+          scored.sort((a, b) => b.s - a.s);
+          keptArr = scored.slice(0, maxPlayLegs).map(x => x.i).sort((a, b) => a - b);
+        }
+        this.legs = keptArr.map(i => allLegs[i]);
+      } else {
+        this.legs = allLegs;
+      }
       this.homeName = (parsed.hubs[0] && parsed.hubs[0].name) || parsed.stats.home_name || 'HOME';
       this.totalLegKm = this.legs.reduce((s, l) => s + (l.km || 0), 0);
 
       // Give a dedicated deep-zoom local street tracing chapter before intercity trips!
       const bodySpanT = Math.max(1, this.finaleStart - this.introEnd);
       if (this.hasLocal) {
+        const localShare = this.legs.length >= 12 ? 0.18 : 0.28;
         this.localEnd = this.legs.length <= 1
           ? this.finaleStart
-          : this.introEnd + bodySpanT * 0.28;
+          : this.introEnd + bodySpanT * localShare;
       } else {
         this.localEnd = this.introEnd;
       }
@@ -915,7 +954,9 @@
         if (t <= this.legWins[i][1]) { idx = i; break; }
       }
       const [t0, t1] = this.legWins[idx];
-      const u = easeIO((t - t0) / Math.max(1e-5, t1 - t0));
+      const rawU = (t - t0) / Math.max(1e-5, t1 - t0);
+      // Travel smoothly during first 78% of each leg, pause gently on arrival during last 22%!
+      const u = easeIO(rawU / 0.78);
       const pts = this.legPaths[idx];
       const fi = u * (pts.length - 1);
       const k0 = Math.min(pts.length - 2, Math.floor(fi));
@@ -1221,7 +1262,9 @@
           kmSum += leg.km || 0;
           subPts = pts;
         } else {
-          const u = easeIO((t - t0) / Math.max(1e-5, t1 - t0));
+          const rawU = (t - t0) / Math.max(1e-5, t1 - t0);
+          // Match camera arrival hold: travel during 0..0.78, pause cleanly on arrived city during 0.78..1.0
+          const u = easeIO(rawU / 0.78);
           kmSum += (leg.km || 0) * u;
           activeIdx = i; activeU = u; activeMode = leg.mode;
           const fiP = u * (pts.length - 1);
