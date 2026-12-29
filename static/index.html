@@ -82,9 +82,13 @@
       border: 1px solid var(--line); cursor: pointer;
     }
     .bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 12px 0 8px; }
-    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .3s ease; }
+    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .2s ease; }
     .status { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
-    .poster { width: 100%; max-width: 300px; border-radius: 14px; display: block; margin: 12px auto; border: 1px solid var(--line); }
+    canvas#reelCanvas {
+      width: 100%; max-width: 340px; aspect-ratio: 9 / 16;
+      border-radius: 16px; display: block; margin: 12px auto;
+      border: 1px solid var(--line); background: #02050c;
+    }
     .qrBox { text-align: center; background: #fff; border-radius: 16px; padding: 12px; width: 220px; margin: 14px auto; }
     .qrBox img { width: 196px; height: 196px; display: block; margin: 0 auto; }
     .pendingNote {
@@ -101,15 +105,15 @@
 <body>
   <div class="wrap">
     <header>
-      <div class="badge">Curved 3D Globe · Live Path Trace</div>
+      <div class="badge">Instant Browser Render · Zero Queue</div>
       <h1>Turn Your Year into a <span>Map Reel</span></h1>
-      <p>Upload your Google Maps <b>Timeline.json</b> — generate a 1080×1920 reel with live local tracing & fast Punjabi beats. Full HD MP4 unlocks for <b>₹99</b> after verification.</p>
+      <p>Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <b>₹99</b> via UPI.</p>
     </header>
 
     <div class="card">
       <div id="drop" class="drop">
         <strong>Drop Timeline.json here or tap to choose</strong>
-        <small>Heavy <code>rawSignals</code> are stripped right in your browser · Auto-deleted after expiry</small>
+        <small>Processed 100% locally in your browser · Never uploaded to any server</small>
         <input id="fileInput" type="file" accept=".json,application/json">
       </div>
       <div id="err" class="err hidden"></div>
@@ -131,8 +135,8 @@
         <div>
           <label for="dur">Reel Duration</label>
           <select id="dur">
-            <option value="30">30 sec (Fast)</option>
-            <option value="45" selected>45 sec (Recommended)</option>
+            <option value="30" selected>30 sec (Fast)</option>
+            <option value="45">45 sec (Recommended)</option>
             <option value="60">60 sec (Extended)</option>
           </select>
         </div>
@@ -149,73 +153,89 @@
       <label for="punch">Bottom Punchline Pill</label>
       <input id="punch" type="text" maxlength="80" placeholder="...and yes, most of those were Delhi">
 
-      <button id="renderBtn" class="btn">Generate My Map Reel</button>
+      <button id="renderBtn" class="btn">Generate Instant Preview</button>
     </div>
 
     <div id="progCard" class="card hidden">
-      <strong>Rendering your reel...</strong>
+      <strong id="progTitle">Preparing your reel in browser...</strong>
       <div class="bar"><i id="barFill"></i></div>
-      <div class="status"><span id="stageTxt">Queued</span><span id="pctTxt">0%</span></div>
+      <div class="status"><span id="stageTxt">Loading map tiles...</span><span id="pctTxt"></span></div>
     </div>
 
-    <!-- STRICT PAYWALL CARD (shown when render is done and NOT paid yet) -->
-    <div id="payCard" class="card hidden">
+    <!-- LIVE BROWSER PREVIEW + CANVAS (shared for preview & clean export) -->
+    <div id="previewCard" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong>Your Reel is Ready — Locked</strong>
+        <strong id="previewHeading">Live Preview Ready (No Queue!)</strong>
         <span id="priceBadge" class="gold" style="font-weight:900;">₹99</span>
       </div>
-      <img id="posterImg" class="poster" alt="Locked reel preview">
-      <p style="font-size:13px;color:var(--muted);text-align:center;">
-        Job ID: <b id="jobIdTxt" style="color:var(--text);"></b> · Pay <b id="payAmtTxt">₹99</b> via UPI, then submit your 12-digit UTR to unlock download.
-      </p>
+      <canvas id="reelCanvas"></canvas>
 
-      <div class="qrBox"><img id="qrImg" alt="UPI QR Code"></div>
-      <p style="font-size:13px;color:var(--muted);text-align:center;">Ankush Verma · UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
+      <!-- LOCKED PAYWALL CONTROLS -->
+      <div id="paySection">
+        <p style="font-size:13px;color:var(--muted);text-align:center;">
+          Order ID: <b id="jobIdTxt" style="color:var(--text);"></b> · Pay <b id="payAmtTxt">₹99</b> via UPI, then submit your 12-digit UTR to unlock clean HD export.
+        </p>
 
-      <a id="upiBtn" class="btn btn-upi">Pay ₹99 via GPay / PhonePe / Paytm</a>
+        <div class="qrBox"><img src="/static/upi_qr.png" alt="UPI QR Code"></div>
+        <p style="font-size:13px;color:var(--muted);text-align:center;">Ankush Verma · UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
 
-      <label for="utrInput">Enter UPI UTR / Reference Number after paying</label>
-      <input id="utrInput" type="text" maxlength="22" placeholder="e.g. 436123456789">
-      <button id="utrBtn" class="btn">Submit UTR & Verify Payment</button>
-      <a id="waBtn" class="btn-ghost hidden" target="_blank" rel="noopener">Send Screenshot on WhatsApp</a>
+        <a id="upiBtn" class="btn btn-upi">Pay ₹99 via GPay / PhonePe / Paytm</a>
 
-      <div id="pendingBox" class="pendingNote hidden">
-        Payment submitted! Checking verification — download will unlock automatically once approved.
+        <label for="utrInput">Enter UPI UTR / Reference Number after paying</label>
+        <input id="utrInput" type="text" maxlength="22" placeholder="e.g. 436123456789">
+        <button id="utrBtn" class="btn">Submit UTR & Unlock HD Export</button>
+        <a id="waBtn" class="btn-ghost hidden" target="_blank" rel="noopener">Send Screenshot on WhatsApp</a>
+
+        <div id="pendingBox" class="pendingNote hidden">
+          Payment submitted! Waiting for verification — clean HD export will unlock automatically once approved.
+        </div>
+      </div>
+
+      <!-- UNLOCKED EXPORT CONTROLS -->
+      <div id="unlockSection" class="hidden">
+        <p style="font-size:13px;color:#42ffb2;text-align:center;font-weight:700;margin-top:6px;">
+          Payment Verified! Clean HD export is unlocked (zero watermark).
+        </p>
+        <button id="exportBtn" class="btn">Export & Download Clean HD Video</button>
+        <div id="expProg" class="hidden" style="margin-top:12px;">
+          <div class="bar"><i id="expBar"></i></div>
+          <div class="status"><span>Recording clean HD video locally (keep tab open)...</span><span id="expPct">0%</span></div>
+        </div>
       </div>
     </div>
 
-    <!-- UNLOCKED DOWNLOAD CARD (only visible after server marks paid=true) -->
     <div id="doneCard" class="card hidden">
-      <strong style="color:#42ffb2;">Payment Verified — Your HD Reel is Unlocked!</strong>
+      <strong style="color:#42ffb2;">Your Clean HD Map Reel is Ready!</strong>
       <video id="vid" controls playsinline></video>
-      <a id="dlLink" class="btn">Download Full HD MP4</a>
-      <button id="delBtn" class="btn-ghost">Delete My Data Now</button>
+      <a id="dlLink" class="btn">Download HD Video</a>
+      <button id="reExportBtn" class="btn-ghost">Export Again</button>
     </div>
 
-    <footer>Raw JSON is deleted right after parsing · Full HD MP4 unlocks only after UPI payment verification.</footer>
+    <footer>100% browser-side rendering · Your Timeline JSON never leaves your device.</footer>
   </div>
 
+  <script src="/static/mapreel.js"></script>
   <script>
     const drop = document.getElementById('drop');
     const fileInput = document.getElementById('fileInput');
     const errBox = document.getElementById('err');
     const statsCard = document.getElementById('statsCard');
     const progCard = document.getElementById('progCard');
-    const payCard = document.getElementById('payCard');
+    const previewCard = document.getElementById('previewCard');
+    const paySection = document.getElementById('paySection');
+    const unlockSection = document.getElementById('unlockSection');
     const doneCard = document.getElementById('doneCard');
     const renderBtn = document.getElementById('renderBtn');
     const utrBtn = document.getElementById('utrBtn');
-    let currentJob = null, pollTimer = null;
+    const exportBtn = document.getElementById('exportBtn');
+    const canvas = document.getElementById('reelCanvas');
 
-    const STAGE_LABELS = {
-      queued: 'Waiting in render queue...',
-      generating_audio: 'Generating beat soundtrack...',
-      fetching_map: 'Fetching satellite imagery & borders...',
-      tracing_local: 'Tracing home-city GPS paths line by line...',
-      rendering_tour: 'Rendering zoom-in tour & globe finale...',
-      encoding: 'Encoding H.264/AAC vertical MP4...',
-      done: 'Complete!'
-    };
+    let parsedData = null;
+    let engine = null;
+    let currentOrder = null;
+    let pollTimer = null;
+    let unlockToken = null;
+    let lastBlobUrl = null;
 
     function showErr(msg) { errBox.textContent = msg; errBox.classList.remove('hidden'); }
     function clearErr() { errBox.classList.add('hidden'); }
@@ -223,39 +243,20 @@
     drop.onclick = () => fileInput.click();
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('drag'); };
     drop.ondragleave = () => drop.classList.remove('drag');
-    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
-    fileInput.onchange = () => { if (fileInput.files[0]) upload(fileInput.files[0]); };
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); };
+    fileInput.onchange = () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); };
 
-    async function stripRawSignals(file) {
-      const text = await file.text();
-      const obj = JSON.parse(text);
-      const slim = {};
-      if (obj.semanticSegments) slim.semanticSegments = obj.semanticSegments;
-      else if (obj.timelineObjects) slim.timelineObjects = obj.timelineObjects;
-      else return file;
-      return new File([JSON.stringify(slim)], file.name, { type: 'application/json' });
-    }
-
-    async function upload(file) {
+    async function handleFile(file) {
       clearErr();
       if (pollTimer) clearInterval(pollTimer);
+      if (engine) { engine.stopPreview(); engine = null; }
+      currentOrder = null; unlockToken = null;
       statsCard.classList.add('hidden'); progCard.classList.add('hidden');
-      payCard.classList.add('hidden'); doneCard.classList.add('hidden');
+      previewCard.classList.add('hidden'); doneCard.classList.add('hidden');
       const strong = drop.querySelector('strong');
       try {
-        let uploadFile = file;
-        if (file.size > 5 * 1024 * 1024) {
-          strong.textContent = `Optimizing ${(file.size / 1048576).toFixed(0)} MB file in browser...`;
-          uploadFile = await stripRawSignals(file);
-        }
-        strong.textContent = `Uploading ${(uploadFile.size / 1048576).toFixed(1)} MB & analyzing trips...`;
-        const fd = new FormData();
-        fd.append('file', uploadFile);
-        const res = await fetch('/api/analyze', { method: 'POST', body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Upload failed');
-        currentJob = data.job_id;
-        const s = data.stats;
+        parsedData = await MapReel.parseTimeline(file, msg => { strong.textContent = msg; });
+        const s = parsedData.stats;
         document.getElementById('yrLabel').textContent = `${s.year} Summary · Home: ${s.home_name}`;
         document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
         document.getElementById('sKm').textContent = s.total_km.toLocaleString();
@@ -269,100 +270,127 @@
         });
         statsCard.classList.remove('hidden');
       } catch (e) {
-        showErr(e.message || 'Upload failed — please retry.');
+        showErr(e.message || 'Could not parse Timeline JSON.');
       } finally {
         strong.textContent = 'Drop Timeline.json here or tap to choose';
       }
     }
 
-    renderBtn.onclick = async () => {
-      if (!currentJob) return;
-      clearErr(); renderBtn.disabled = true;
-      progCard.classList.remove('hidden'); payCard.classList.add('hidden'); doneCard.classList.add('hidden');
-      const fd = new FormData();
-      fd.append('duration', document.getElementById('dur').value);
-      fd.append('music', document.getElementById('music').value);
-      fd.append('punchline', document.getElementById('punch').value);
-      try {
-        const res = await fetch(`/api/render/${currentJob}`, { method: 'POST', body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Could not start render');
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(pollJob, 2000);
-      } catch (e) {
-        showErr(e.message); renderBtn.disabled = false;
-      }
-    };
-
-    function showPaywall(j) {
-      progCard.classList.add('hidden'); doneCard.classList.add('hidden'); payCard.classList.remove('hidden');
+    function applyOrderUI(j) {
+      currentOrder = j.id;
       document.getElementById('priceBadge').textContent = `₹${j.price_inr}`;
       document.getElementById('payAmtTxt').textContent = `₹${j.price_inr}`;
       document.getElementById('jobIdTxt').textContent = j.id;
       document.getElementById('upiIdTxt').textContent = j.upi_id;
       document.getElementById('upiBtn').href = j.upi_uri;
       document.getElementById('upiBtn').textContent = `Pay ₹${j.price_inr} via GPay / PhonePe / Paytm`;
-      const qrUrl = '/static/upi_qr.png';
-      const qrImg = document.getElementById('qrImg');
-      if (qrImg.dataset.job !== j.id) { qrImg.src = qrUrl; qrImg.dataset.job = j.id; }
-      const pImg = document.getElementById('posterImg');
-      if (j.poster_url && pImg.dataset.job !== j.id) { pImg.src = j.poster_url; pImg.dataset.job = j.id; }
       const wa = document.getElementById('waBtn');
       if (j.whatsapp_url) { wa.href = j.whatsapp_url; wa.classList.remove('hidden'); }
-      const pending = document.getElementById('pendingBox');
-      if (j.payment_status === 'pending_verification') {
-        pending.classList.remove('hidden');
-        pending.textContent = 'Payment submitted! Waiting for verification — your MP4 will unlock automatically once approved.';
-      } else if (j.payment_status === 'rejected') {
-        pending.classList.remove('hidden');
-        pending.textContent = 'UTR could not be verified. Please double-check and re-submit your 12-digit UTR.';
+
+      if (j.paid && j.unlock_token) {
+        unlockToken = j.unlock_token;
+        if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        paySection.classList.add('hidden');
+        unlockSection.classList.remove('hidden');
+        document.getElementById('previewHeading').textContent = 'Unlocked — Ready for Clean HD Export!';
+        if (engine) { engine.stopPreview(); engine.renderFrame(engine.totalF - 1, false); }
       } else {
-        pending.classList.add('hidden');
+        paySection.classList.remove('hidden');
+        unlockSection.classList.add('hidden');
+        const pending = document.getElementById('pendingBox');
+        if (j.payment_status === 'pending_verification') {
+          pending.classList.remove('hidden');
+          pending.textContent = 'Payment submitted! Waiting for verification — clean HD export unlocks automatically once approved.';
+        } else if (j.payment_status === 'rejected') {
+          pending.classList.remove('hidden');
+          pending.textContent = 'UTR could not be verified. Please double-check and re-submit your 12-digit UTR.';
+        } else {
+          pending.classList.add('hidden');
+        }
       }
     }
 
-    async function pollJob() {
-      if (!currentJob) return;
+    renderBtn.onclick = async () => {
+      if (!parsedData) return;
+      clearErr();
+      renderBtn.disabled = true;
+      progCard.classList.remove('hidden');
+      previewCard.classList.add('hidden');
+      doneCard.classList.add('hidden');
+      document.getElementById('barFill').style.width = '20%';
+      document.getElementById('stageTxt').textContent = 'Creating order & loading map assets...';
+      document.getElementById('pctTxt').textContent = '';
+
       try {
-        const res = await fetch(`/api/jobs/${currentJob}`);
+        const s = parsedData.stats;
+        const orderPromise = fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            stats: { year: s.year, home_name: s.home_name, total_km: s.total_km, trips: s.trips, pct_earth: s.pct_earth }
+          })
+        }).then(async r => {
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.detail || 'Could not create order.');
+          return d;
+        });
+
+        if (engine) engine.stopPreview();
+        engine = new MapReel.MapReelEngine(canvas, parsedData, {
+          duration: Number(document.getElementById('dur').value),
+          music: document.getElementById('music').value,
+          punchline: document.getElementById('punch').value.trim(),
+        });
+
+        const [order] = await Promise.all([
+          orderPromise,
+          engine.prepare(msg => {
+            document.getElementById('stageTxt').textContent = msg;
+            document.getElementById('barFill').style.width = msg.includes('soundtrack') ? '85%' : '55%';
+          }),
+        ]);
+
+        document.getElementById('barFill').style.width = '100%';
+        progCard.classList.add('hidden');
+        previewCard.classList.remove('hidden');
+        applyOrderUI(order);
+        if (!(order.paid && order.unlock_token)) {
+          engine.startPreviewLoop();
+        }
+      } catch (e) {
+        progCard.classList.add('hidden');
+        showErr(e.message || 'Could not prepare preview.');
+      } finally {
+        renderBtn.disabled = false;
+      }
+    };
+
+    async function pollOrder() {
+      if (!currentOrder) return;
+      try {
+        const res = await fetch(`/api/jobs/${currentOrder}`);
         if (!res.ok) return;
         const j = await res.json();
-        document.getElementById('barFill').style.width = `${j.progress || 0}%`;
-        document.getElementById('pctTxt').textContent = `${j.progress || 0}%`;
-        document.getElementById('stageTxt').textContent = STAGE_LABELS[j.stage] || j.stage;
-        if (j.status === 'done') {
-          renderBtn.disabled = false;
-          if (j.paid && j.video_url) {
-            clearInterval(pollTimer);
-            progCard.classList.add('hidden'); payCard.classList.add('hidden'); doneCard.classList.remove('hidden');
-            document.getElementById('vid').src = j.video_url;
-            const dl = document.getElementById('dlLink');
-            dl.href = j.video_url;
-            dl.textContent = `Download Full HD MP4 (${j.size_mb || '?'} MB)`;
-          } else {
-            showPaywall(j);
-          }
-        } else if (j.status === 'error' || j.status === 'cancelled') {
-          clearInterval(pollTimer); renderBtn.disabled = false;
-          showErr(j.status === 'cancelled' ? (j.error || 'Render cancelled.') : `Render error: ${j.error}`);
-        }
-      } catch {}
+        applyOrderUI(j);
+      } catch (_) {}
     }
 
     utrBtn.onclick = async () => {
-      if (!currentJob) return;
+      if (!currentOrder) return;
       clearErr();
       const utr = document.getElementById('utrInput').value.trim();
       if (!utr) { showErr('Please enter your 12-digit UPI UTR / Ref number.'); return; }
       utrBtn.disabled = true;
       const fd = new FormData(); fd.append('utr', utr);
       try {
-        const res = await fetch(`/api/jobs/${currentJob}/submit-payment`, { method: 'POST', body: fd });
+        const res = await fetch(`/api/jobs/${currentOrder}/submit-payment`, { method: 'POST', body: fd });
         const j = await res.json();
         if (!res.ok) throw new Error(j.detail || 'Invalid UTR');
-        showPaywall(j);
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(pollJob, 3000);
+        applyOrderUI(j);
+        if (!unlockToken) {
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(pollOrder, 3000);
+        }
       } catch (e) {
         showErr(e.message);
       } finally {
@@ -370,11 +398,42 @@
       }
     };
 
-    document.getElementById('delBtn').onclick = async () => {
-      if (!currentJob) return;
-      await fetch(`/api/jobs/${currentJob}`, { method: 'DELETE' });
-      currentJob = null;
-      doneCard.classList.add('hidden'); payCard.classList.add('hidden'); statsCard.classList.add('hidden');
+    exportBtn.onclick = async () => {
+      if (!engine || !unlockToken) return;
+      clearErr();
+      exportBtn.disabled = true;
+      const expProg = document.getElementById('expProg');
+      const expBar = document.getElementById('expBar');
+      const expPct = document.getElementById('expPct');
+      expProg.classList.remove('hidden');
+      expBar.style.width = '0%'; expPct.textContent = '0%';
+      try {
+        const { blob, ext } = await engine.exportCleanVideo(pct => {
+          expBar.style.width = `${pct}%`;
+          expPct.textContent = `${pct}%`;
+        });
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(blob);
+        const fname = `mapreel_${currentOrder}.${ext}`;
+        const dl = document.getElementById('dlLink');
+        dl.href = lastBlobUrl;
+        dl.download = fname;
+        dl.textContent = `Download HD ${ext.toUpperCase()} (${(blob.size / 1048576).toFixed(1)} MB)`;
+        document.getElementById('vid').src = lastBlobUrl;
+        doneCard.classList.remove('hidden');
+        // Trigger automatic download
+        dl.click();
+      } catch (e) {
+        showErr(e.message || 'Export failed.');
+      } finally {
+        exportBtn.disabled = false;
+        expProg.classList.add('hidden');
+      }
+    };
+
+    document.getElementById('reExportBtn').onclick = () => {
+      doneCard.classList.add('hidden');
+      exportBtn.click();
     };
   </script>
 </body>
