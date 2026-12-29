@@ -1,4 +1,4 @@
-/* MapReel Studio — 100% Client-Side Timeline Parser, Curved-Globe Renderer, Web Audio & Exporter */
+/* MapReel Studio — 100% Client-Side Timeline Parser, Curved-Globe Renderer, Landmarks, Icons, Web Audio & Exporter */
 (function (global) {
   'use strict';
 
@@ -9,6 +9,7 @@
     [255, 98, 162], [124, 226, 255], [255, 224, 72], [255, 138, 68]
   ];
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
   function havKm(a, b) {
     const r = 6371.0;
@@ -17,6 +18,14 @@
     const dl = (b[1] - a[1]) * Math.PI / 180;
     const x = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
     return 2 * r * Math.asin(Math.sqrt(Math.min(1, x)));
+  }
+
+  function fmtShortDate(iso) {
+    if (!iso || iso.length < 10) return '';
+    const m = parseInt(iso.slice(5, 7), 10);
+    const d = parseInt(iso.slice(8, 10), 10);
+    if (!m || m < 1 || m > 12 || !d) return '';
+    return `${MONTHS[m - 1]} ${String(d).padStart(2, '0')}`;
   }
 
   function parseLatLng(val) {
@@ -43,6 +52,13 @@
     return la >= -80 && la <= 80 && lo >= -180 && lo <= 180 && !(Math.abs(la) < 0.5 && Math.abs(lo) < 0.5);
   }
 
+  function modeFromType(tp) {
+    if (tp.includes('FLY')) return 'flight';
+    if (tp.includes('TRAIN') || tp.includes('RAIL') || tp.includes('SUBWAY')) return 'train';
+    if (tp.includes('MOTOR') || tp.includes('BIKE') || tp.includes('CYCL')) return 'bike';
+    return 'car';
+  }
+
   function ll2tile(lat, lon, z) {
     const n = 2 ** z;
     const x = Math.floor((lon + 180) / 360 * n);
@@ -64,7 +80,14 @@
     return u * u * u * (u * (u * 6 - 15) + 10);
   }
 
+  function easeOutBack(u) {
+    u = Math.max(0, Math.min(1, u));
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * ((u - 1) ** 3) + c1 * ((u - 1) ** 2);
+  }
+
   function titleCase(s) {
+    if (/^\d/.test(String(s || ''))) return String(s || '');
     return String(s || '').toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
   }
 
@@ -94,6 +117,7 @@
     let totalKm = 0, tripsGe10 = 0, flights = 0, trains = 0, bikeKm = 0, carKm = 0, glitches = 0;
     let visits = [];
     const pathsAll = [];
+    const activities = [];
     let dateMin = '', dateMax = '';
     const trackDate = d => {
       if (!d) return;
@@ -123,10 +147,12 @@
           const km = dm / 1000;
           totalKm += km;
           if (km >= 10) tripsGe10++;
-          if (tp.includes('FLY')) flights++;
-          else if (tp.includes('TRAIN')) trains++;
-          if (tp.includes('MOTOR') || tp.includes('BIKE')) bikeKm += km;
-          else if (tp.includes('VEHICLE') || tp.includes('DRIVE') || tp.includes('CAR')) carKm += km;
+          const mode = modeFromType(tp);
+          if (mode === 'flight') flights++;
+          else if (mode === 'train') trains++;
+          if (mode === 'bike') bikeKm += km;
+          else if (mode === 'car') carKm += km;
+          if (km >= 5) activities.push({ day, mode, km, c1, c2 });
         } else if (Array.isArray(s.timelinePath)) {
           const pts = [];
           for (const pt of s.timelinePath) {
@@ -154,10 +180,12 @@
           const km = dm / 1000;
           totalKm += km;
           if (km >= 10) tripsGe10++;
-          if (tp.includes('FLY')) flights++;
-          else if (tp.includes('TRAIN')) trains++;
-          if (tp.includes('MOTOR')) bikeKm += km;
-          else if (tp.includes('VEHICLE')) carKm += km;
+          const mode = modeFromType(tp);
+          if (mode === 'flight') flights++;
+          else if (mode === 'train') trains++;
+          if (mode === 'bike') bikeKm += km;
+          else if (mode === 'car') carKm += km;
+          if (km >= 5) activities.push({ day: '', mode, km, c1, c2 });
           pathsAll.push(['', [c1, c2]]);
         }
       }
@@ -168,10 +196,7 @@
     if (!visits.length && !pathsAll.length) {
       throw new Error('No valid GPS visits or paths found in Timeline JSON.');
     }
-
-    if (!visits.length) {
-      visits = pathsAll.slice(0, 400).map(p => p[1][0]);
-    }
+    if (!visits.length) visits = pathsAll.slice(0, 400).map(p => p[1][0]);
 
     // Greedy visit hub clustering (~38 km radius)
     const grid = new Map();
@@ -197,6 +222,38 @@
     hubsRaw.sort((a, b) => b.count - a.count);
     const topHubs = hubsRaw.slice(0, 8);
 
+    // Match real transport mode, km & date for each destination hub from activities
+    const home = topHubs[0];
+    for (let i = 1; i < topHubs.length; i++) {
+      const h = topHubs[i];
+      const matches = activities.filter(a => havKm(a.c2, [h.lat, h.lon]) <= 42 || havKm(a.c1, [h.lat, h.lon]) <= 42);
+      if (matches.length) {
+        const modeScore = { flight: 0, train: 0, bike: 0, car: 0 };
+        let best = matches[0];
+        for (const a of matches) {
+          modeScore[a.mode] += a.km;
+          if (a.km > best.km) best = a;
+        }
+        // Prefer flight/train if present with meaningful km
+        let domMode = best.mode;
+        if (modeScore.flight >= 150) domMode = 'flight';
+        else if (modeScore.train >= 25) domMode = 'train';
+        else if (modeScore.bike > modeScore.car) domMode = 'bike';
+        else domMode = 'car';
+        h.mode = domMode;
+        h.route_km = Math.round(best.km);
+        h.date = fmtShortDate(best.day);
+      } else {
+        const dKm = Math.round(havKm([home.lat, home.lon], [h.lat, h.lon]));
+        h.mode = dKm > 700 ? 'flight' : (dKm > 180 ? 'train' : 'car');
+        h.route_km = dKm;
+        h.date = '';
+      }
+    }
+    home.mode = 'home';
+    home.route_km = 0;
+    home.date = '';
+
     if (onStatus) onStatus('Naming your top cities...');
     const usedNames = new Set();
     await Promise.all(topHubs.map(async (h, i) => {
@@ -206,44 +263,46 @@
       h.name = name;
     }));
 
-    const home = topHubs[0];
+    // Fine, glitch-filtered local home edges
     let hEdges = [];
     for (const [day, pts] of pathsAll) {
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
-        if (Math.abs(a[0] - home.lat) <= 0.16 && Math.abs(a[1] - home.lon) <= 0.19 &&
-            Math.abs(b[0] - home.lat) <= 0.16 && Math.abs(b[1] - home.lon) <= 0.19) {
-          if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 0.00008) {
-            hEdges.push([day || '2026-01-01', a[0], a[1], b[0], b[1]]);
-          }
+        const dLat = Math.abs(a[0] - b[0]), dLon = Math.abs(a[1] - b[1]);
+        if (dLat + dLon <= 0.00012 || dLat > 0.035 || dLon > 0.035) continue;
+        if (Math.abs(a[0] - home.lat) <= 0.14 && Math.abs(a[1] - home.lon) <= 0.17 &&
+            Math.abs(b[0] - home.lat) <= 0.14 && Math.abs(b[1] - home.lon) <= 0.17) {
+          hEdges.push([day || '2026-01-01', a[0], a[1], b[0], b[1]]);
         }
       }
     }
-    if (hEdges.length > 8000) {
-      const step = hEdges.length / 8000;
+    if (hEdges.length > 7500) {
+      const step = hEdges.length / 7500;
       const slim = [];
-      for (let i = 0; i < 8000; i++) slim.push(hEdges[Math.floor(i * step)]);
+      for (let i = 0; i < 7500; i++) slim.push(hEdges[Math.floor(i * step)]);
       hEdges = slim;
     }
 
+    // Crisp, fine wide web edges (~90m rounding instead of coarse 330m!)
     const webSet = new Set();
     const webEdges = [];
     for (const [, pts] of pathsAll) {
       for (let i = 0; i < pts.length - 1; i++) {
-        const a = [Math.round(pts[i][0] * 1000) / 1000, Math.round(pts[i][1] * 1000) / 1000];
-        const b = [Math.round(pts[i + 1][0] * 1000) / 1000, Math.round(pts[i + 1][1] * 1000) / 1000];
-        if ((a[0] !== b[0] || a[1] !== b[1]) && havKm(a, b) < 80) {
-          const k = (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]))
-            ? `${a[0]},${a[1]}|${b[0]},${b[1]}`
-            : `${b[0]},${b[1]}|${a[0]},${a[1]}`;
-          if (!webSet.has(k)) {
-            webSet.add(k);
-            webEdges.push([a, b]);
-          }
-          if (webEdges.length >= 10000) break;
+        const dkm = havKm(pts[i], pts[i + 1]);
+        if (dkm < 0.08 || dkm > 35) continue;
+        const a = [Math.round(pts[i][0] * 1200) / 1200, Math.round(pts[i][1] * 1200) / 1200];
+        const b = [Math.round(pts[i + 1][0] * 1200) / 1200, Math.round(pts[i + 1][1] * 1200) / 1200];
+        if (a[0] === b[0] && a[1] === b[1]) continue;
+        const k = (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]))
+          ? `${a[0]},${a[1]}|${b[0]},${b[1]}`
+          : `${b[0]},${b[1]}|${a[0]},${a[1]}`;
+        if (!webSet.has(k)) {
+          webSet.add(k);
+          webEdges.push([a, b]);
         }
+        if (webEdges.length >= 14000) break;
       }
-      if (webEdges.length >= 10000) break;
+      if (webEdges.length >= 14000) break;
     }
 
     const lats = topHubs.map(h => h.lat);
@@ -267,7 +326,7 @@
         glitches_removed: glitches,
         home_name: home.name,
         home_visits: home.count,
-        top_cities: topHubs.map(h => ({ name: h.name, lat: h.lat, lon: h.lon, visits: h.count })),
+        top_cities: topHubs.map(h => ({ name: h.name, lat: h.lat, lon: h.lon, visits: h.count, mode: h.mode })),
         bounds: [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)],
         default_punchline: `...and yes, ${second.count} of those were ${titleCase(second.name)}`,
       },
@@ -288,10 +347,11 @@
     });
   }
 
-  async function fetchMosaic(latMin, latMax, lonMin, lonMax, z, onProgress) {
+  async function fetchMosaic(latMin, latMax, lonMin, lonMax, z, maxTiles, onProgress) {
     let [x0, y0] = ll2tile(latMax, lonMin, z);
     let [x1, y1] = ll2tile(latMin, lonMax, z);
-    while ((x1 - x0 + 1) * (y1 - y0 + 1) > 49 && z > 3) {
+    const limit = maxTiles || 64;
+    while ((x1 - x0 + 1) * (y1 - y0 + 1) > limit && z > 3) {
       z--;
       [x0, y0] = ll2tile(latMax, lonMin, z);
       [x1, y1] = ll2tile(latMin, lonMax, z);
@@ -306,13 +366,12 @@
     canvas.width = mw;
     canvas.height = mh;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#080e18';
+    ctx.fillStyle = '#070e1a';
     ctx.fillRect(0, 0, mw, mh);
 
     let done = 0;
-    const conc = 8;
     const queue = coords.slice();
-    await Promise.all(Array.from({ length: Math.min(conc, queue.length) }, async () => {
+    await Promise.all(Array.from({ length: Math.min(10, queue.length) }, async () => {
       while (queue.length) {
         const [x, y] = queue.shift();
         const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
@@ -323,10 +382,10 @@
       }
     }));
 
-    // Grade to deep night-blue satellite look
+    // Subtle deep night-satellite contrast grade
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = 'rgba(4, 10, 26, 0.44)';
+    ctx.fillStyle = 'rgba(4, 11, 24, 0.36)';
     ctx.fillRect(0, 0, mw, mh);
     ctx.restore();
     return { canvas, meta: { z, x0, y0, w: mw, h: mh } };
@@ -358,18 +417,16 @@
         }
         if (hit && pts.length >= 2) paths.push(pts);
       }
-      // Glow pass + crisp core pass
-      ctx.strokeStyle = 'rgba(130, 210, 255, 0.35)';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(130, 210, 255, 0.28)';
+      ctx.lineWidth = 6;
       ctx.beginPath();
       for (const pts of paths) {
         ctx.moveTo(pts[0][0], pts[0][1]);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       }
       ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(220, 240, 255, 0.85)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(225, 244, 255, 0.85)';
+      ctx.lineWidth = 2.0;
       ctx.stroke();
       ctx.restore();
     } catch (_) {}
@@ -382,7 +439,7 @@
     const curveY = 386, sag = 112;
     ctx.beginPath();
     ctx.moveTo(0, 0); ctx.lineTo(W, 0);
-    for (let x = W; x >= 0; x -= 18) {
+    for (let x = W; x >= 0; x -= 16) {
       const dx = (x - W * 0.5) / (W * 0.5);
       ctx.lineTo(x, curveY + sag * dx * dx);
     }
@@ -390,16 +447,15 @@
     ctx.fillStyle = '#02050c';
     ctx.fill();
 
-    // Soft atmospheric curved rim glow
     const strokes = [
-      { w: 72, col: 'rgba(28, 105, 235, 0.18)' },
-      { w: 36, col: 'rgba(56, 165, 255, 0.28)' },
-      { w: 14, col: 'rgba(110, 215, 255, 0.55)' },
-      { w: 4, col: 'rgba(225, 246, 255, 0.92)' },
+      { w: 72, col: 'rgba(28, 105, 235, 0.16)' },
+      { w: 34, col: 'rgba(56, 165, 255, 0.28)' },
+      { w: 13, col: 'rgba(110, 215, 255, 0.58)' },
+      { w: 3.5, col: 'rgba(232, 248, 255, 0.94)' },
     ];
     for (const s of strokes) {
       ctx.beginPath();
-      for (let x = 0; x <= W; x += 18) {
+      for (let x = 0; x <= W; x += 16) {
         const dx = (x - W * 0.5) / (W * 0.5);
         const y = curveY + sag * dx * dx;
         if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -409,15 +465,13 @@
       ctx.stroke();
     }
 
-    // Deterministic stars above horizon
     let seed = 77;
     const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 90; i++) {
-      const sx = rand() * W;
-      const sy = rand() * 470;
+    for (let i = 0; i < 95; i++) {
+      const sx = rand() * W, sy = rand() * 470;
       const dx = (sx - W * 0.5) / (W * 0.5);
       if (sy < 362 + sag * dx * dx) {
-        ctx.fillStyle = 'rgba(235, 242, 255, 0.78)';
+        ctx.fillStyle = `rgba(235, 242, 255, ${(0.45 + rand() * 0.45).toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(sx, sy, 0.9 + rand() * 1.4, 0, Math.PI * 2);
         ctx.fill();
@@ -439,10 +493,10 @@
   }
 
   function makeCam(cx, cy, vw, mw, mh, tilt) {
-    vw = Math.min(vw, (mh * 0.96) * (W / MHS));
+    vw = Math.max(260, Math.min(vw, (mh * 0.94) * (W / MHS)));
     const vh = vw * (MHS / W);
-    const thw = Math.min(mw * 0.495, vw * 0.5 * (1 + tilt));
-    const bhw = Math.min(mw * 0.495, vw * 0.5 * 0.88);
+    const thw = Math.min(mw * 0.49, vw * 0.5 * (1 + tilt));
+    const bhw = Math.min(mw * 0.49, vw * 0.5 * 0.88);
     const hh = vh * 0.5;
     cx = Math.max(thw, Math.min(mw - thw, cx));
     cy = Math.max(hh, Math.min(mh - hh, cy));
@@ -451,7 +505,7 @@
       cx, cy, vw, vh, thw, bhw, hh, topY,
       proj(sx, sy) {
         const t = (sy - topY) / vh;
-        if (t < -0.25 || t > 1.35) return null;
+        if (t < -0.2 || t > 1.3) return null;
         const denom = thw * (1 - t) + t * bhw;
         if (denom <= 1e-4) return null;
         const v = (t * bhw) / denom;
@@ -463,8 +517,9 @@
     };
   }
 
+  // Pixel-exact perspective blit (no horizontal distortion or edge shear!)
   function drawPerspMap(ctx, src, cam) {
-    const strips = 84;
+    const strips = 128;
     const dh = MHS / strips;
     for (let i = 0; i < strips; i++) {
       const v0 = i / strips, v1 = (i + 1) / strips;
@@ -472,13 +527,25 @@
       const t0 = (v0 / cam.bhw) / ((1 - v0) / cam.thw + v0 / cam.bhw);
       const t1 = (v1 / cam.bhw) / ((1 - v1) / cam.thw + v1 / cam.bhw);
       const hw = 1 / ((1 - vm) / cam.thw + vm / cam.bhw);
-      const sy0 = Math.max(0, cam.topY + t0 * cam.vh);
-      const sh = Math.max(0.5, (t1 - t0) * cam.vh);
-      const sx0 = Math.max(0, cam.cx - hw);
-      const sw = Math.min(src.width - sx0, hw * 2);
-      if (sw > 0 && sy0 < src.height) {
-        ctx.drawImage(src, sx0, sy0, sw, Math.min(sh, src.height - sy0), 0, MTY + v0 * MHS, W, dh + 1.2);
-      }
+
+      const rawSy0 = cam.topY + t0 * cam.vh;
+      const rawSy1 = cam.topY + t1 * cam.vh;
+      if (rawSy1 <= 0 || rawSy0 >= src.height) continue;
+      const sy0 = Math.max(0, rawSy0);
+      const sy1 = Math.min(src.height, rawSy1);
+      const sh = Math.max(0.5, sy1 - sy0);
+
+      const rawSx0 = cam.cx - hw;
+      const rawSx1 = cam.cx + hw;
+      const sx0 = Math.max(0, rawSx0);
+      const sx1 = Math.min(src.width, rawSx1);
+      const sw = sx1 - sx0;
+      if (sw <= 0.5) continue;
+
+      const spanW = rawSx1 - rawSx0;
+      const dx0 = ((sx0 - rawSx0) / spanW) * W;
+      const dw = (sw / spanW) * W;
+      ctx.drawImage(src, sx0, sy0, sw, sh, dx0, MTY + v0 * MHS, dw + 0.5, dh + 1.0);
     }
   }
 
@@ -519,7 +586,7 @@
       ctx.closePath();
     };
     roundRect(x0, y0 + 5, pw, ph, r);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.fill();
     roundRect(x0, y0, pw, ph, r);
     ctx.fillStyle = bg;
@@ -546,6 +613,189 @@
     const xs = W * 0.5 - (wn + wu) * 0.5;
     drawText3D(ctx, xs, 242, numTxt, nf, '#ffffff', 4, 5, 'left', 'alphabetic');
     drawText3D(ctx, xs + wn, 240, unitTxt, uf, '#ebf2ff', 3, 4, 'left', 'alphabetic');
+    ctx.restore();
+  }
+
+  // Pick a distinct miniature landmark type per city name
+  function pickLandmarkKind(name, idx) {
+    const n = String(name || '').toUpperCase();
+    if (/CHANDIGARH|MOHALI|PANCHKULA|SAHIBZADA/.test(n)) return 'open_hand';
+    if (/AMRITSAR|TARN TARAN|ANANDPUR|SIRHIND|FATEHGARH/.test(n)) return 'golden_temple';
+    if (/DELHI|NEW DELHI|NOIDA|GURUGRAM|GURGAON|GHAZIABAD|FARIDABAD/.test(n)) return 'india_gate';
+    if (/AGRA/.test(n)) return 'taj';
+    if (/LUDHIANA|FAZILKA|DEHRADUN|BAREILLY|MEERUT/.test(n)) return 'clock_tower';
+    if (/PATIALA|JAIPUR|JODHPUR|UDAIPUR|GWALIOR|BIKANER|ABOHAR|FIROZPUR|JALALABAD/.test(n)) return 'palace';
+    if (/MUMBAI|NAVI MUMBAI|THANE|PUNE/.test(n)) return 'gateway';
+    if (/HYDERABAD|CHARMINAR|LUCKNOW/.test(n)) return 'charminar';
+    if (/SHIMLA|MANALI|PAURI|ALMORA|NAINITAL|CHAMOLI|RISHIKESH|MUSSOORIE|SRINAGAR|LEH|JAMMU|KANGRA|KULLU|DHARAMSHALA/.test(n)) return 'mountain';
+    if (/DUBAI|ABU DHABI|SINGAPORE|BANGALORE|BENGALURU|KOLKATA|AHMEDABAD|SURAT/.test(n)) return 'spire';
+    const fallbacks = ['palace', 'clock_tower', 'gateway', 'golden_temple', 'india_gate', 'mountain'];
+    return fallbacks[idx % fallbacks.length];
+  }
+
+  // Draw crisp glowing miniature landmark monument right above a city pin
+  function drawLandmark(ctx, kind, x, y, scale, accentRgb) {
+    const col = `rgb(${accentRgb[0]},${accentRgb[1]},${accentRgb[2]})`;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.shadowColor = 'rgba(0,0,0,0.65)';
+    ctx.shadowBlur = 10;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    if (kind === 'open_hand') {
+      // Chandigarh Open Hand Monument
+      ctx.fillStyle = '#0e1726'; ctx.fillRect(-10, -8, 20, 10);
+      ctx.strokeStyle = col; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-2, -8); ctx.lineTo(-2, -22); ctx.stroke();
+      ctx.fillStyle = '#f5faff'; ctx.strokeStyle = '#6feaff'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -20); ctx.quadraticCurveTo(-18, -36, -6, -42);
+      ctx.lineTo(-4, -50); ctx.lineTo(1, -48); ctx.lineTo(2, -41);
+      ctx.lineTo(7, -50); ctx.lineTo(12, -47); ctx.lineTo(10, -39);
+      ctx.lineTo(17, -45); ctx.lineTo(21, -40); ctx.lineTo(14, -28);
+      ctx.quadraticCurveTo(18, -20, 4, -18);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (kind === 'golden_temple') {
+      // Harmandir Sahib / Gurdwara
+      ctx.fillStyle = '#1b82b8'; ctx.fillRect(-26, -6, 52, 8);
+      ctx.fillStyle = '#f8f2dd'; ctx.fillRect(-20, -24, 40, 18);
+      ctx.fillStyle = '#f5c542'; ctx.strokeStyle = '#fff1a8'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-22, -27, 44, 5);
+      ctx.beginPath(); ctx.moveTo(-12, -27); ctx.quadraticCurveTo(-14, -44, 0, -52);
+      ctx.quadraticCurveTo(14, -44, 12, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffe985'; ctx.fillRect(-1.5, -58, 3, 7);
+      // Small side domes
+      [-15, 15].forEach(dx => {
+        ctx.beginPath(); ctx.arc(dx, -27, 5, Math.PI, 0); ctx.fill();
+      });
+      ctx.fillStyle = '#7a4a12'; ctx.fillRect(-5, -16, 10, 10);
+    } else if (kind === 'india_gate' || kind === 'gateway') {
+      // India Gate / Gateway of India Arch
+      ctx.fillStyle = kind === 'india_gate' ? '#d99a62' : '#c99768';
+      ctx.strokeStyle = '#ffe3c4'; ctx.lineWidth = 1.6;
+      ctx.fillRect(-21, -44, 42, 44); ctx.strokeRect(-21, -44, 42, 44);
+      ctx.fillStyle = '#f0be88'; ctx.fillRect(-24, -49, 48, 6);
+      ctx.fillStyle = '#162030';
+      ctx.beginPath(); ctx.arc(0, -18, 10, Math.PI, 0); ctx.lineTo(10, 0); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fill();
+    } else if (kind === 'taj') {
+      // Taj Mahal
+      ctx.fillStyle = '#eef5ff'; ctx.fillRect(-26, -6, 52, 6);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-16, -26, 32, 20);
+      ctx.beginPath(); ctx.moveTo(-11, -26); ctx.quadraticCurveTo(-13, -44, 0, -52);
+      ctx.quadraticCurveTo(13, -44, 11, -26); ctx.closePath(); ctx.fill();
+      [-23, 23].forEach(dx => {
+        ctx.fillStyle = '#e6eefb'; ctx.fillRect(dx - 2.5, -36, 5, 30);
+        ctx.beginPath(); ctx.arc(dx, -36, 3.5, Math.PI, 0); ctx.fill();
+      });
+      ctx.fillStyle = '#182438';
+      ctx.beginPath(); ctx.arc(0, -14, 6, Math.PI, 0); ctx.lineTo(6, -6); ctx.lineTo(-6, -6); ctx.closePath(); ctx.fill();
+    } else if (kind === 'clock_tower') {
+      // Red-white Clock Tower / Ghanta Ghar
+      ctx.fillStyle = '#e85a4f'; ctx.fillRect(-11, -42, 22, 42);
+      ctx.fillStyle = '#fff5ee';
+      ctx.fillRect(-11, -30, 22, 4); ctx.fillRect(-11, -18, 22, 4);
+      ctx.fillStyle = '#243044'; ctx.fillRect(-14, -44, 28, 4);
+      ctx.beginPath(); ctx.moveTo(-11, -44); ctx.lineTo(0, -58); ctx.lineTo(11, -44); ctx.closePath();
+      ctx.fillStyle = '#e85a4f'; ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -36, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1b2638'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(0, -39.5); ctx.moveTo(0, -36); ctx.lineTo(3, -36); ctx.stroke();
+    } else if (kind === 'palace') {
+      // Royal Palace / Qila Mubarak
+      ctx.fillStyle = '#f2b866'; ctx.strokeStyle = '#fff0cc'; ctx.lineWidth = 1.6;
+      ctx.fillRect(-24, -28, 48, 28); ctx.strokeRect(-24, -28, 48, 28);
+      ctx.fillStyle = '#d97a40';
+      [-15, 0, 15].forEach((dx, i) => {
+        const r = i === 1 ? 10 : 7;
+        ctx.beginPath(); ctx.arc(dx, -28, r, Math.PI, 0); ctx.fill();
+        ctx.fillRect(dx - 1, -28 - r - 6, 2, 6);
+      });
+      ctx.fillStyle = '#3b2416';
+      [-14, 0, 14].forEach(dx => {
+        ctx.beginPath(); ctx.arc(dx, -10, 4.5, Math.PI, 0); ctx.lineTo(dx + 4.5, 0); ctx.lineTo(dx - 4.5, 0); ctx.closePath(); ctx.fill();
+      });
+    } else if (kind === 'charminar') {
+      ctx.fillStyle = '#f5e2c4'; ctx.fillRect(-16, -28, 32, 28);
+      [-18, 18].forEach(dx => {
+        ctx.fillStyle = '#e8cea8'; ctx.fillRect(dx - 3.5, -48, 7, 48);
+        ctx.beginPath(); ctx.arc(dx, -48, 4.5, Math.PI, 0); ctx.fill();
+      });
+      ctx.fillStyle = '#1b2434';
+      ctx.beginPath(); ctx.arc(0, -12, 8, Math.PI, 0); ctx.lineTo(8, 0); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+    } else if (kind === 'mountain') {
+      ctx.fillStyle = '#4a6b8a';
+      ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-8, -36); ctx.lineTo(10, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#5c8ab0';
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(10, -48); ctx.lineTo(26, 0); ctx.closePath(); ctx.fill();
+      // Snow caps
+      ctx.fillStyle = '#f4f9ff';
+      ctx.beginPath(); ctx.moveTo(10, -48); ctx.lineTo(2, -28); ctx.lineTo(10, -32); ctx.lineTo(18, -28); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-8, -36); ctx.lineTo(-14, -22); ctx.lineTo(-8, -25); ctx.lineTo(-2, -22); ctx.closePath(); ctx.fill();
+    } else {
+      // Spire / Modern Skyline
+      ctx.fillStyle = '#8fd8ff';
+      ctx.fillRect(-18, -26, 12, 26); ctx.fillRect(8, -20, 12, 20);
+      ctx.fillStyle = '#eef8ff';
+      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-2, -46); ctx.lineTo(0, -58); ctx.lineTo(2, -46); ctx.lineTo(8, 0); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Crisp glowing moving transport icon along the route tip
+  function drawTransportIcon(ctx, mode, x, y, angle, rgb) {
+    ctx.save();
+    ctx.translate(x, y);
+    const col = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 14;
+
+    if (mode === 'flight') {
+      ctx.rotate(angle);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(22, 0); ctx.lineTo(4, -5); ctx.lineTo(-8, -20); ctx.lineTo(-13, -18);
+      ctx.lineTo(-6, -4); ctx.lineTo(-18, -3); ctx.lineTo(-22, -10); ctx.lineTo(-25, -8);
+      ctx.lineTo(-22, 0); ctx.lineTo(-25, 8); ctx.lineTo(-22, 10); ctx.lineTo(-18, 3);
+      ctx.lineTo(-6, 4); ctx.lineTo(-13, 18); ctx.lineTo(-8, 20); ctx.lineTo(4, 5);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else {
+      // Round glowing badge for train / car / bike so it's always upright & readable
+      ctx.fillStyle = '#071224';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+      if (mode === 'train') {
+        ctx.fillStyle = '#e8fbff';
+        ctx.fillRect(-10, -11, 20, 18);
+        ctx.fillStyle = '#0a1c34';
+        ctx.fillRect(-7, -8, 14, 7);
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(-5, 3, 2, 0, Math.PI * 2); ctx.arc(5, 3, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-8, 9); ctx.lineTo(-11, 13); ctx.moveTo(8, 9); ctx.lineTo(11, 13); ctx.stroke();
+      } else if (mode === 'bike') {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(-9, 6, 5, 0, Math.PI * 2); ctx.arc(9, 6, 5, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-9, 6); ctx.lineTo(-2, -3); ctx.lineTo(7, -3); ctx.lineTo(9, 6);
+        ctx.moveTo(4, -7); ctx.lineTo(9, -7); ctx.stroke();
+      } else {
+        // Car
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-13, 3); ctx.lineTo(-11, -3); ctx.lineTo(-6, -9); ctx.lineTo(6, -9);
+        ctx.lineTo(11, -3); ctx.lineTo(13, 3); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#0b1c36';
+        ctx.fillRect(-6, -6, 12, 4);
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(-7, 6, 3.2, 0, Math.PI * 2); ctx.arc(7, 6, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -577,105 +827,70 @@
     master.gain.setValueAtTime(0.85, 0);
     master.gain.linearRampToValueAtTime(0.0, dur);
     master.connect(octx.destination);
-
     const noteHz = m => 440 * (2 ** ((m - 69) / 12));
 
     if (style === 'cinematic') {
       const chords = [[50, 57, 62, 66], [48, 55, 60, 64], [46, 53, 58, 62], [45, 52, 57, 61]];
       const bar = 2.0;
       for (let b = 0; b * bar < dur; b++) {
-        const t0 = b * bar;
-        const ch = chords[b % chords.length];
+        const t0 = b * bar, ch = chords[b % chords.length];
         for (const m of ch) {
-          const osc = octx.createOscillator();
-          const g = octx.createGain();
-          osc.type = 'sine';
-          osc.frequency.value = noteHz(m);
+          const osc = octx.createOscillator(), g = octx.createGain();
+          osc.type = 'sine'; osc.frequency.value = noteHz(m);
           g.gain.setValueAtTime(0.001, t0);
           g.gain.linearRampToValueAtTime(0.08, t0 + bar * 0.45);
           g.gain.linearRampToValueAtTime(0.001, t0 + bar);
-          osc.connect(g).connect(master);
-          osc.start(t0); osc.stop(t0 + bar);
+          osc.connect(g).connect(master); osc.start(t0); osc.stop(t0 + bar);
         }
         for (let k = 0; k < 8; k++) {
-          const tk = t0 + k * (bar / 8);
-          if (tk >= dur) break;
-          const osc = octx.createOscillator();
-          const g = octx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.value = noteHz(ch[k % ch.length] + 12);
-          g.gain.setValueAtTime(0.11, tk);
-          g.gain.exponentialRampToValueAtTime(0.001, tk + 0.24);
-          osc.connect(g).connect(master);
-          osc.start(tk); osc.stop(tk + 0.25);
+          const tk = t0 + k * (bar / 8); if (tk >= dur) break;
+          const osc = octx.createOscillator(), g = octx.createGain();
+          osc.type = 'triangle'; osc.frequency.value = noteHz(ch[k % ch.length] + 12);
+          g.gain.setValueAtTime(0.11, tk); g.gain.exponentialRampToValueAtTime(0.001, tk + 0.24);
+          osc.connect(g).connect(master); osc.start(tk); osc.stop(tk + 0.25);
         }
         for (const k of [0, 2]) {
-          const tk = t0 + k * 0.5;
-          if (tk >= dur) break;
-          const osc = octx.createOscillator();
-          const g = octx.createGain();
-          osc.frequency.setValueAtTime(140, tk);
-          osc.frequency.exponentialRampToValueAtTime(48, tk + 0.14);
-          g.gain.setValueAtTime(0.32, tk);
-          g.gain.exponentialRampToValueAtTime(0.001, tk + 0.28);
-          osc.connect(g).connect(master);
-          osc.start(tk); osc.stop(tk + 0.3);
+          const tk = t0 + k * 0.5; if (tk >= dur) break;
+          const osc = octx.createOscillator(), g = octx.createGain();
+          osc.frequency.setValueAtTime(140, tk); osc.frequency.exponentialRampToValueAtTime(48, tk + 0.14);
+          g.gain.setValueAtTime(0.32, tk); g.gain.exponentialRampToValueAtTime(0.001, tk + 0.28);
+          osc.connect(g).connect(master); osc.start(tk); osc.stop(tk + 0.3);
         }
       }
     } else {
-      // 140 BPM Punjabi Dhol + Tumbi + Sub
       const bpm = 140, beat = 60 / bpm, step = beat / 4;
       const sw = st => st * step + (st % 2 === 1 ? step * 0.14 : 0);
       const riffA = [[0,62],[1,62],[2,66],[3,67],[4,69],[6,67],[7,66],[8,62],[10,69],[11,70],[12,69],[13,67],[14,66],[15,64]];
       const riffB = [[0,74],[2,72],[3,70],[4,69],[6,70],[7,69],[8,67],[10,66],[11,67],[12,69],[14,66],[15,62]];
-
       const kick = (t, acc) => {
         if (t >= dur) return;
-        const osc = octx.createOscillator();
-        const g = octx.createGain();
-        osc.frequency.setValueAtTime(165, t);
-        osc.frequency.exponentialRampToValueAtTime(52, t + 0.12);
-        g.gain.setValueAtTime(0.45 * acc, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
-        osc.connect(g).connect(master);
-        osc.start(t); osc.stop(t + 0.26);
+        const osc = octx.createOscillator(), g = octx.createGain();
+        osc.frequency.setValueAtTime(165, t); osc.frequency.exponentialRampToValueAtTime(52, t + 0.12);
+        g.gain.setValueAtTime(0.45 * acc, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(g).connect(master); osc.start(t); osc.stop(t + 0.26);
       };
       const tilli = (t, acc, pitch) => {
         if (t >= dur) return;
-        const osc = octx.createOscillator();
-        const g = octx.createGain();
+        const osc = octx.createOscillator(), g = octx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(640 * pitch, t);
-        osc.frequency.exponentialRampToValueAtTime(380 * pitch, t + 0.05);
-        g.gain.setValueAtTime(0.18 * acc, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-        osc.connect(g).connect(master);
-        osc.start(t); osc.stop(t + 0.1);
+        osc.frequency.setValueAtTime(640 * pitch, t); osc.frequency.exponentialRampToValueAtTime(380 * pitch, t + 0.05);
+        g.gain.setValueAtTime(0.18 * acc, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.connect(g).connect(master); osc.start(t); osc.stop(t + 0.1);
       };
       const tumbi = (t, midi, gAmt) => {
         if (t >= dur) return;
-        const osc = octx.createOscillator();
-        const g = octx.createGain();
-        osc.type = 'sawtooth';
-        const filt = octx.createBiquadFilter();
-        filt.type = 'lowpass';
-        filt.frequency.value = 1800;
+        const osc = octx.createOscillator(), g = octx.createGain(), filt = octx.createBiquadFilter();
+        osc.type = 'sawtooth'; filt.type = 'lowpass'; filt.frequency.value = 1800;
         osc.frequency.value = noteHz(midi);
-        g.gain.setValueAtTime(gAmt, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
-        osc.connect(filt).connect(g).connect(master);
-        osc.start(t); osc.stop(t + 0.19);
+        g.gain.setValueAtTime(gAmt, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        osc.connect(filt).connect(g).connect(master); osc.start(t); osc.stop(t + 0.19);
       };
-
       const bars = Math.ceil(dur / (beat * 4));
       for (let bar = 0; bar < bars; bar++) {
-        const bt = bar * beat * 4;
-        if (bt >= dur - 0.5) break;
+        const bt = bar * beat * 4; if (bt >= dur - 0.5) break;
         const hi = bar >= 2;
         if (bar === 1 || bar === Math.max(3, bars - 6)) {
-          [0,2,4,6,8,9,10,11,12,13,14,15].forEach((st, k) => {
-            tilli(bt + st * step, 0.4 + 0.6 * (k / 12), 0.9 + 0.3 * (k / 12));
-          });
+          [0,2,4,6,8,9,10,11,12,13,14,15].forEach((st, k) => tilli(bt + st * step, 0.4 + 0.6 * (k / 12), 0.9 + 0.3 * (k / 12)));
         } else if (hi) {
           [[0,1],[6,0.72],[8,0.92],[11,0.62],[14,0.78]].forEach(([st, acc]) => kick(bt + sw(st), acc));
           [[0,0.6,0.88],[2,0.5,1.18],[3,0.8,1],[4,0.65,1.18],[6,0.7,1],[8,0.6,0.88],[10,0.55,1.18],[11,0.82,1],[12,0.65,1.18],[15,0.72,1]]
@@ -688,7 +903,6 @@
       }
       kick(Math.max(0, dur - 1.1), 1.1);
     }
-
     return await octx.startRendering();
   }
 
@@ -699,12 +913,12 @@
       this.canvas.height = H;
       this.ctx = canvas.getContext('2d');
       this.parsed = parsed;
-      this.dur = Math.max(15, Math.min(60, Number(options.duration || 45)));
+      this.dur = Math.max(15, Math.min(60, Number(options.duration || 30)));
       this.music = options.music || 'punjabi_fast';
       this.punchline = options.punchline || parsed.stats.default_punchline;
       this.totalF = Math.floor(FPS * this.dur);
-      this.localF = parsed.home_edges.length >= 20 ? Math.floor(this.totalF * 0.28) : 0;
-      this.finaleF = Math.floor(this.totalF * 0.84);
+      this.localF = parsed.home_edges.length >= 20 ? Math.floor(this.totalF * 0.20) : 0;
+      this.finaleF = Math.floor(this.totalF * 0.85);
       this.hor = makeHorizonCanvas();
       this.vig = makeVignetteCanvas();
       this.lastTraceIdx = 0;
@@ -718,7 +932,7 @@
       const home = hubs[0];
 
       if (onStatus) onStatus('Loading home satellite map...');
-      const hRes = await fetchMosaic(home.lat - 0.16, home.lat + 0.16, home.lon - 0.19, home.lon + 0.19, 12);
+      const hRes = await fetchMosaic(home.lat - 0.14, home.lat + 0.14, home.lon - 0.17, home.lon + 0.17, 12, 36);
       this.hBase = hRes.canvas;
       this.hMeta = hRes.meta;
 
@@ -736,39 +950,44 @@
       if (onStatus) onStatus('Loading wide satellite tour & borders...');
       const [la0, la1, lo0, lo1] = st.bounds;
       const span = Math.max(la1 - la0, lo1 - lo0, 1.5);
-      const pad = Math.max(1.0, span * 0.28);
-      const zWide = span < 6 ? 8 : (span < 12 ? 7 : (span < 26 ? 6 : 5));
-      const wRes = await fetchMosaic(la0 - pad, la1 + pad, lo0 - pad, lo1 + pad, zWide);
+      // Generous padding so every city (even edge ones!) can center cleanly on zoom-in
+      const pad = Math.max(2.0, span * 0.52);
+      const zWide = span < 3.8 ? 9 : (span < 7.5 ? 8 : (span < 14 ? 7 : (span < 28 ? 6 : 5)));
+      const wRes = await fetchMosaic(la0 - pad, la1 + pad, lo0 - pad, lo1 + pad, zWide, 64);
       this.wCanvas = wRes.canvas;
       this.wMeta = wRes.meta;
       const wCtx = this.wCanvas.getContext('2d');
       await drawBorders(wCtx, this.wMeta, la0 - pad, la1 + pad, lo0 - pad, lo1 + pad);
 
-      // Bake glowing GPS web onto wide map
+      // Bake delicate golden GPS road web (smooth & crisp, zero chunky blocks!)
       if (this.parsed.web_edges.length) {
         wCtx.save();
         wCtx.lineCap = 'round';
-        wCtx.strokeStyle = 'rgba(255, 196, 98, 0.28)';
-        wCtx.lineWidth = 6;
+        wCtx.lineJoin = 'round';
         wCtx.beginPath();
         for (const [a, b] of this.parsed.web_edges) {
           const p1 = ll2px(a[0], a[1], this.wMeta.z, this.wMeta.x0, this.wMeta.y0);
           const p2 = ll2px(b[0], b[1], this.wMeta.z, this.wMeta.x0, this.wMeta.y0);
           wCtx.moveTo(p1[0], p1[1]); wCtx.lineTo(p2[0], p2[1]);
         }
+        wCtx.strokeStyle = 'rgba(255, 178, 56, 0.22)';
+        wCtx.lineWidth = 4.2;
         wCtx.stroke();
-        wCtx.strokeStyle = 'rgba(255, 232, 165, 0.85)';
-        wCtx.lineWidth = 2;
+        wCtx.strokeStyle = 'rgba(255, 224, 145, 0.72)';
+        wCtx.lineWidth = 1.4;
         wCtx.stroke();
         wCtx.restore();
       }
 
-      // Precompute hub pixel positions & curved arcs
+      // Precompute hub positions, landmark kinds & curved glowing arcs
+      this.hubKinds = hubs.map((h, i) => pickLandmarkKind(h.name, i));
       this.hpx = hubs.map(h => ll2px(h.lat, h.lon, this.wMeta.z, this.wMeta.x0, this.wMeta.y0));
       this.midX = this.hpx.reduce((s, p) => s + p[0], 0) / this.hpx.length;
       this.midY = this.hpx.reduce((s, p) => s + p[1], 0) / this.hpx.length;
       const xs = this.hpx.map(p => p[0]);
-      this.wideVw = Math.max(720, Math.min(this.wMeta.w * 0.92, (Math.max(...xs) - Math.min(...xs)) * 1.38 + 260));
+      const ys = this.hpx.map(p => p[1]);
+      const spanPx = Math.max(Math.max(...xs) - Math.min(...xs), (Math.max(...ys) - Math.min(...ys)) * 0.72);
+      this.wideVw = Math.max(640, Math.min(this.wMeta.w * 0.85, spanPx * 1.48 + 240));
       this.tourHubs = hubs.length > 1 ? hubs.slice(1) : hubs;
       this.arcs = [];
       const hp0 = this.hpx[0];
@@ -779,14 +998,14 @@
         const bend = i % 2 === 0 ? 0.14 : -0.14;
         const cx = mx - dy * bend, cy = my + dx * bend;
         const pts = [];
-        for (let k = 0; k <= 48; k++) {
-          const t = k / 48, it = 1 - t;
+        for (let k = 0; k <= 64; k++) {
+          const t = k / 64, it = 1 - t;
           pts.push([
             it * it * hp0[0] + 2 * it * t * cx + t * t * hp[0],
             it * it * hp0[1] + 2 * it * t * cy + t * t * hp[1],
           ]);
         }
-        this.arcs.push([pts, PALETTE[(i - 1) % PALETTE.length]]);
+        this.arcs.push({ pts, col: PALETTE[(i - 1) % PALETTE.length], mode: hubs[i].mode || 'car' });
       }
 
       if (onStatus) onStatus('Synthesizing beat soundtrack...');
@@ -816,120 +1035,188 @@
         const sparks = [];
         for (let k = this.lastTraceIdx; k < cur; k++) {
           const [, p1, p2] = this.pxH[k];
-          this.trailCtx.strokeStyle = k < this.pxH.length * 0.4 ? '#26e0ff' : (k < this.pxH.length * 0.75 ? '#44ffc6' : '#ffd456');
-          this.trailCtx.lineWidth = 2.4;
+          const cGlow = k < this.pxH.length * 0.4 ? 'rgba(38,224,255,0.22)' : (k < this.pxH.length * 0.75 ? 'rgba(68,255,198,0.22)' : 'rgba(255,212,86,0.22)');
+          const cCore = k < this.pxH.length * 0.4 ? '#38e8ff' : (k < this.pxH.length * 0.75 ? '#52ffce' : '#ffe066');
+          this.trailCtx.lineCap = 'round';
+          this.trailCtx.strokeStyle = cGlow;
+          this.trailCtx.lineWidth = 3.2;
           this.trailCtx.beginPath();
-          this.trailCtx.moveTo(p1[0], p1[1]);
-          this.trailCtx.lineTo(p2[0], p2[1]);
+          this.trailCtx.moveTo(p1[0], p1[1]); this.trailCtx.lineTo(p2[0], p2[1]); this.trailCtx.stroke();
+          this.trailCtx.strokeStyle = cCore;
+          this.trailCtx.lineWidth = 1.25;
           this.trailCtx.stroke();
-          if (k >= cur - 16) sparks.push(p2);
+          if (k >= cur - 14) sparks.push(p2);
         }
         this.lastTraceIdx = cur;
-        const vw = 640 + 360 * easeIO(u);
+        const vw = 560 + 380 * easeIO(u);
         const cam = makeCam(this.hMeta.w * 0.5, this.hMeta.h * 0.5, vw, this.hMeta.w, this.hMeta.h, 0.34);
         drawPerspMap(ctx, this.trailCanvas, cam);
         ctx.drawImage(this.vig, 0, 0);
-        // Spark glow
+
         ctx.save();
         for (const p of sparks) {
           const sp = cam.proj(p[0], p[1]);
           if (sp) {
-            ctx.shadowColor = '#ffffff';
-            ctx.shadowBlur = 18;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-            ctx.beginPath();
-            ctx.arc(sp[0], sp[1], 5.5, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.shadowColor = '#7cf8ff';
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = 'rgba(255,255,255,0.95)';
+            ctx.beginPath(); ctx.arc(sp[0], sp[1], 4.5, 0, Math.PI * 2); ctx.fill();
           }
         }
         ctx.restore();
+
+        // Home landmark badge right at center
+        const hp = cam.proj(this.hMeta.w * 0.5, this.hMeta.h * 0.5);
+        if (hp) {
+          const pop = easeOutBack(Math.min(1, u * 4));
+          drawLandmark(ctx, this.hubKinds[0], hp[0], hp[1] - 12, 1.15 * pop, [0, 240, 255]);
+        }
+
         ctx.drawImage(this.hor, 0, 0);
-        drawHero(ctx, st.total_km * 0.35 * u, `${hubs[0].name} · LIVE TRACE`);
+        drawHero(ctx, st.total_km * 0.25 * u, `${hubs[0].name} · HOME BASE`);
         const cday = this.pxH[Math.max(0, Math.min(cur, this.pxH.length - 1))][0];
         drawPill(ctx, W * 0.5, 1690, `${cday}  ·  ${cur.toLocaleString()} / ${this.pxH.length.toLocaleString()} PATHS`, 'rgba(10, 16, 30, 0.92)', '#42ffd2', 24);
       } else {
         const tourN = Math.max(1, this.finaleF - this.localF);
         const isFin = fi >= this.finaleF;
-        const uT = (fi - this.localF) / tourN;
-        let cx, cy, vw, tilt, activeI, kmNow;
+        const uT = Math.max(0, Math.min(1, (fi - this.localF) / tourN));
+        let cx, cy, vw, tilt, activeI, lu = 1, kmNow;
+        let pArcActive = 1;
+
         if (isFin) {
-          cx = this.midX; cy = this.midY; vw = this.wideVw; tilt = 0.52;
+          const fu = easeIO(Math.min(1, (fi - this.finaleF) / Math.max(1, this.totalF - this.finaleF) * 2.5));
+          cx = this.midX; cy = this.midY;
+          vw = this.wideVw * (0.94 + 0.06 * fu);
+          tilt = 0.50;
           activeI = this.tourHubs.length - 1;
           kmNow = st.total_km;
         } else {
           const segF = uT * this.tourHubs.length;
           activeI = Math.min(this.tourHubs.length - 1, Math.floor(segF));
-          const lu = segF - activeI;
-          const target = hubs.length > 1 ? this.hpx[activeI + 1] : this.hpx[0];
-          const zc = Math.sin(lu * Math.PI);
-          cx = this.midX + (target[0] - this.midX) * (zc ** 0.7);
-          cy = this.midY + (target[1] - this.midY) * (zc ** 0.7);
-          vw = this.wideVw - (this.wideVw - Math.max(420, this.wideVw * 0.44)) * (zc ** 0.85);
-          tilt = 0.50 - 0.18 * zc;
-          kmNow = st.total_km * (0.35 + 0.65 * uT);
+          lu = segF - activeI;
+          const destIdx = hubs.length > 1 ? activeI + 1 : 0;
+          const target = this.hpx[destIdx];
+          const prevOrigin = this.hpx[0];
+          const arcObj = this.arcs[activeI];
+
+          // Smooth cinematography: fly along arc -> DEEP ZOOM IN on destination city -> gentle pull back
+          const zoomVw = Math.max(290, this.wideVw * 0.34);
+          if (lu < 0.44) {
+            const ft = easeIO(lu / 0.44);
+            pArcActive = ft;
+            if (arcObj) {
+              const tip = arcObj.pts[Math.min(arcObj.pts.length - 1, Math.floor(ft * (arcObj.pts.length - 1)))];
+              cx = this.midX + (tip[0] - this.midX) * 0.55;
+              cy = this.midY + (tip[1] - this.midY) * 0.55;
+            } else {
+              cx = prevOrigin[0] + (target[0] - prevOrigin[0]) * ft;
+              cy = prevOrigin[1] + (target[1] - prevOrigin[1]) * ft;
+            }
+            vw = this.wideVw * (0.96 - 0.16 * ft);
+            tilt = 0.48;
+          } else if (lu < 0.82) {
+            pArcActive = 1.0;
+            const zt = easeIO((lu - 0.44) / 0.38);
+            const zPulse = Math.sin(zt * Math.PI * 0.5);
+            cx = (this.midX + (target[0] - this.midX) * 0.55) + (target[0] - (this.midX + (target[0] - this.midX) * 0.55)) * zPulse;
+            cy = (this.midY + (target[1] - this.midY) * 0.55) + (target[1] - (this.midY + (target[1] - this.midY) * 0.55)) * zPulse;
+            vw = this.wideVw * 0.80 - (this.wideVw * 0.80 - zoomVw) * zPulse;
+            tilt = 0.48 - 0.18 * zPulse;
+          } else {
+            pArcActive = 1.0;
+            const ot = easeIO((lu - 0.82) / 0.18);
+            cx = target[0] + (this.midX - target[0]) * ot;
+            cy = target[1] + (this.midY - target[1]) * ot;
+            vw = zoomVw + (this.wideVw * 0.96 - zoomVw) * ot;
+            tilt = 0.30 + 0.18 * ot;
+          }
+          kmNow = st.total_km * (0.25 + 0.75 * uT);
         }
 
         const cam = makeCam(cx, cy, vw, this.wMeta.w, this.wMeta.h, tilt);
         drawPerspMap(ctx, this.wCanvas, cam);
         ctx.drawImage(this.vig, 0, 0);
 
-        // Glowing curved arcs
+        // Glowing curved route beams + moving Car/Train/Flight/Bike icons!
+        const movingIcons = [];
         for (let ai = 0; ai < this.arcs.length; ai++) {
           if (!isFin && ai > activeI) continue;
-          const [pts, col] = this.arcs[ai];
-          const pArc = (isFin || ai < activeI) ? 1.0 : Math.min(1.0, ((uT * this.tourHubs.length) - activeI) * 1.6);
-          const cnt = Math.max(2, Math.floor(pArc * pts.length));
+          const arc = this.arcs[ai];
+          const pArc = (isFin || ai < activeI) ? 1.0 : pArcActive;
+          const cnt = Math.max(2, Math.floor(pArc * arc.pts.length));
           const spts = [];
           for (let k = 0; k < cnt; k++) {
-            const p = cam.proj(pts[k][0], pts[k][1]);
+            const p = cam.proj(arc.pts[k][0], arc.pts[k][1]);
             if (p) spts.push(p);
           }
           if (spts.length >= 2) {
             ctx.save();
-            ctx.lineJoin = 'round';
-            ctx.lineCap = 'round';
-            ctx.shadowColor = `rgb(${col[0]},${col[1]},${col[2]})`;
-            ctx.shadowBlur = 18;
-            ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.92)`;
-            ctx.lineWidth = 6.5;
+            ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.shadowColor = `rgb(${arc.col[0]},${arc.col[1]},${arc.col[2]})`;
+            ctx.shadowBlur = 16;
+            ctx.strokeStyle = `rgba(${arc.col[0]},${arc.col[1]},${arc.col[2]},0.92)`;
+            ctx.lineWidth = 6;
             ctx.beginPath();
             ctx.moveTo(spts[0][0], spts[0][1]);
             for (let k = 1; k < spts.length; k++) ctx.lineTo(spts[k][0], spts[k][1]);
             ctx.stroke();
             ctx.shadowBlur = 0;
-            ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+            ctx.lineWidth = 2.0;
             ctx.stroke();
             ctx.restore();
+
+            // Place transport icon at the moving tip (active arc) or midpoint (completed arcs)
+            const iPtIdx = (!isFin && ai === activeI) ? spts.length - 1 : Math.floor(spts.length * 0.52);
+            const iPrevIdx = Math.max(0, iPtIdx - 2);
+            const ip = spts[iPtIdx], ip0 = spts[iPrevIdx];
+            if (ip && ip[1] > 325 && ip[1] < H - 220 && ip[0] > -40 && ip[0] < W + 40) {
+              movingIcons.push({ mode: arc.mode, x: ip[0], y: ip[1], angle: Math.atan2(ip[1] - ip0[1], ip[0] - ip0[0]), col: arc.col, active: !isFin && ai === activeI });
+            }
           }
+        }
+        for (const ic of movingIcons) {
+          drawTransportIcon(ctx, ic.mode, ic.x, ic.y, ic.angle, ic.col);
         }
 
         ctx.drawImage(this.hor, 0, 0);
         drawHero(ctx, kmNow, `TRAVELLED IN ${st.year}`);
 
-        // City pins & labels
+        // City rings, pop-in landmark monuments & labels
         for (let hi = 0; hi < hubs.length; hi++) {
           if (!isFin && hi > activeI + 1) continue;
           const sp = cam.proj(this.hpx[hi][0], this.hpx[hi][1]);
           if (!sp) continue;
           const [sx, sy] = sp;
-          if (sx < -60 || sx > W + 60 || sy < 325 || sy > H - 220) continue;
+          if (sx < -80 || sx > W + 80 || sy < 320 || sy > H - 200) continue;
           const col = hi === 0 ? [0, 240, 255] : PALETTE[(hi - 1) % PALETTE.length];
-          const r = (!isFin && hi === activeI + 1) ? 14 : 10;
+          const isFocus = !isFin && hi === activeI + 1;
+          const r = isFocus ? 14 : 10;
+
+          // Radar pulse ring on active city
+          if (isFocus && lu >= 0.42) {
+            const pulse = ((lu - 0.42) * 3.5) % 1;
+            ctx.save();
+            ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(1 - pulse).toFixed(2)})`;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.ellipse(sx, sy, r * (1.8 + pulse * 3.4), r * (0.9 + pulse * 1.7), 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
           ctx.save();
-          ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.75)`;
+          ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},0.88)`;
           ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.ellipse(sx, sy, r * 2.2, r, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(sx, sy, r * 2.1, r * 1.0, 0, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(sx, sy, r, 0, Math.PI * 2);
-          ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.8;
+          ctx.beginPath(); ctx.arc(sx, sy, r * 0.85, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.restore();
-          drawText3D(ctx, Math.max(96, Math.min(W - 96, sx)), sy - 34, hubs[hi].name, `900 27px ${FONT}`, '#fff', 4, 3);
+
+          const popScale = isFocus ? (0.95 + 0.35 * easeOutBack(Math.min(1, Math.max(0, (lu - 0.35) / 0.25)))) : (hi === 0 ? 1.05 : 0.88);
+          drawLandmark(ctx, this.hubKinds[hi], sx, sy - 10, popScale, col);
+          drawText3D(ctx, Math.max(104, Math.min(W - 104, sx)), sy - 10 - 66 * popScale, hubs[hi].name, `900 ${isFocus ? 31 : 25}px ${FONT}`, '#ffffff', 4, 3);
         }
 
         if (isFin) {
@@ -942,20 +1229,23 @@
             drawText3D(ctx, scx, 1525, num, `900 74px ${FONT}`, col, 5, 4);
             ctx.save();
             ctx.font = `600 25px ${FONT}`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.lineWidth = 6;
-            ctx.strokeStyle = 'rgba(6,10,18,0.88)';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(6,10,18,0.88)';
             ctx.strokeText(lbl, scx, 1582);
-            ctx.fillStyle = '#f8faff';
-            ctx.fillText(lbl, scx, 1582);
+            ctx.fillStyle = '#f8faff'; ctx.fillText(lbl, scx, 1582);
             ctx.restore();
           }
           drawPill(ctx, W * 0.5, 1690, this.punchline, 'rgba(255,255,255,0.98)', '#121620', 28);
         } else {
           const curH = this.tourHubs[activeI];
           const col = PALETTE[activeI % PALETTE.length];
-          drawPill(ctx, W * 0.5, 1690, `${curH.name}  ·  ${curH.count} VISITS`, 'rgba(10,16,30,0.92)', `rgb(${col[0]},${col[1]},${col[2]})`, 24);
+          const parts = [];
+          if (curH.date) parts.push(curH.date);
+          parts.push((curH.mode || 'car').toUpperCase());
+          parts.push(curH.name);
+          if (curH.route_km > 0) parts.push(`${curH.route_km} KM`);
+          else parts.push(`${curH.count} VISITS`);
+          drawPill(ctx, W * 0.5, 1690, parts.join(' · '), 'rgba(10,16,30,0.92)', `rgb(${col[0]},${col[1]},${col[2]})`, 24);
         }
       }
 
