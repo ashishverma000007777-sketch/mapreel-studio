@@ -816,6 +816,7 @@
       this.dur = clamp(Number((options && options.duration) || 45), 15, 65);
       this.music = (options && options.music) || 'cinematic';
       this.punchline = ((options && options.punchline) || parsed.stats.default_punchline || '').replace(/→/g, 'TO');
+      this.headerTag = String((options && options.headerTag) || 'TRAVEL JOURNAL').trim().toUpperCase().slice(0, 26) || 'TRAVEL JOURNAL';
       this.totalF = Math.floor(FPS * this.dur);
       this.introEnd = Math.min(2.0, this.dur * 0.06);
       this.finaleStart = Math.max(this.introEnd + 4.0, this.dur - Math.min(5.0, this.dur * 0.13));
@@ -1385,7 +1386,7 @@
       }
 
       // 8) Top-left Travel Journal Header
-      drawShadowedText(ctx, 58, 102, `${st.year || '2026'}  ·  TRAVEL JOURNAL`, `700 22px ${FONT}`, 'rgba(242,198,98,0.95)', 'left');
+      drawShadowedText(ctx, 58, 102, `${st.year || '2026'}  ·  ${this.headerTag}`, `700 22px ${FONT}`, 'rgba(242,198,98,0.95)', 'left');
       let titleTxt = this.homeName.toUpperCase();
       let subTxt = `${titleCase(this.homeName)} · Journey Begins`;
       if (isFinale) {
@@ -1602,5 +1603,142 @@
     }
   }
 
-  global.MapReel = { parseTimeline, MapReelEngine };
+  const POPULAR_CITIES = {
+    'CHANDIGARH': [30.7333, 76.7794], 'MOHALI': [30.7046, 76.7179], 'PANCHKULA': [30.6942, 76.8606],
+    'LUDHIANA': [30.9010, 75.8573], 'AMRITSAR': [31.6340, 74.8723], 'JALANDHAR': [31.3260, 75.5762],
+    'PATIALA': [30.3398, 76.3869], 'BATHINDA': [30.2110, 74.9455], 'FAZILKA': [30.4021, 74.0284],
+    'ABOHAR': [30.1453, 74.1993], 'FIROZPUR': [30.9237, 74.6148], 'DELHI': [28.6139, 77.2090],
+    'NEW DELHI': [28.6139, 77.2090], 'NOIDA': [28.5355, 77.3910], 'GURUGRAM': [28.4595, 77.0266],
+    'JAIPUR': [26.9124, 75.7873], 'UDAIPUR': [24.5854, 73.7125], 'JODHPUR': [26.2389, 73.0243],
+    'AGRA': [27.1767, 78.0081], 'SHIMLA': [31.1048, 77.1734], 'MANALI': [32.2432, 77.1892],
+    'KASOL': [32.0099, 77.3149], 'DHARAMSHALA': [32.2190, 76.3234], 'RISHIKESH': [30.0869, 78.2676],
+    'DEHRADUN': [30.3165, 78.0322], 'MUSSOORIE': [30.4598, 78.0644], 'NAINITAL': [29.3919, 79.4542],
+    'LEH': [34.1526, 77.5771], 'SRINAGAR': [34.0837, 74.7973], 'JAMMU': [32.7266, 74.8570],
+    'MUMBAI': [19.0760, 72.8777], 'PUNE': [18.5204, 73.8567], 'GOA': [15.2993, 74.1240],
+    'BENGALURU': [12.9716, 77.5946], 'HYDERABAD': [17.3850, 78.4867], 'CHENNAI': [13.0827, 80.2707],
+    'KOCHI': [9.9312, 76.2673], 'KOLKATA': [22.5726, 88.3639], 'VARANASI': [25.3176, 82.9739],
+    'AYODHYA': [26.7922, 82.1998], 'AHMEDABAD': [23.0225, 72.5714], 'SURAT': [21.1702, 72.8311],
+    'INDORE': [22.7196, 75.8577], 'BHOPAL': [23.2599, 77.4126], 'LUCKNOW': [26.8467, 80.9462],
+    'DUBAI': [25.2048, 55.2708], 'ABU DHABI': [24.4539, 54.3773], 'BANGKOK': [13.7563, 100.5018],
+    'PHUKET': [7.8804, 98.3923], 'BALI': [-8.3405, 115.0920], 'SINGAPORE': [1.3521, 103.8198],
+    'LONDON': [51.5072, -0.1276], 'PARIS': [48.8566, 2.3522], 'TOKYO': [35.6762, 139.6503],
+  };
+
+  async function geocodeCity(query) {
+    const clean = String(query || '').trim();
+    if (!clean) throw new Error('Enter a city name for every stop.');
+    const key = clean.toUpperCase();
+    if (POPULAR_CITIES[key]) {
+      return { name: key.slice(0, 16), lat: POPULAR_CITIES[key][0], lon: POPULAR_CITIES[key][1] };
+    }
+    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=1&format=json`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`Could not find location "${clean}".`);
+    const d = await r.json();
+    if (!d.results || !d.results.length) throw new Error(`City not found: "${clean}". Try a nearby major city.`);
+    const hit = d.results[0];
+    return {
+      name: String(hit.name || clean).toUpperCase().slice(0, 16),
+      lat: Number(hit.latitude),
+      lon: Number(hit.longitude),
+    };
+  }
+
+  async function buildManualTrip(stops, year, onStatus) {
+    if (!Array.isArray(stops) || stops.length < 2) {
+      throw new Error('Add at least 2 cities to build a trip reel.');
+    }
+    if (onStatus) onStatus('Finding city coordinates...');
+    const resolved = [];
+    const seenNames = new Map();
+    for (const s of stops.slice(0, 10)) {
+      const g = await geocodeCity(s.city);
+      const count = (seenNames.get(g.name) || 0) + 1;
+      seenNames.set(g.name, count);
+      resolved.push({
+        name: g.name,
+        lat: g.lat,
+        lon: g.lon,
+        mode: ['car', 'train', 'flight'].includes(s.mode) ? s.mode : 'car',
+        date: s.date || '',
+      });
+    }
+
+    const hubMap = new Map();
+    for (const p of resolved) {
+      if (!hubMap.has(p.name)) {
+        hubMap.set(p.name, { lat: p.lat, lon: p.lon, count: 1, name: p.name, mode: p.mode });
+      } else {
+        hubMap.get(p.name).count++;
+      }
+    }
+    const hubs = [...hubMap.values()];
+    const home = hubs[0];
+    const yr = String(year || '2026').slice(0, 4);
+
+    const legs = [];
+    let totalKm = 0, flights = 0, trains = 0, carKm = 0;
+    let dateMin = '', dateMax = '';
+    for (let i = 0; i < resolved.length - 1; i++) {
+      const a = resolved[i], b = resolved[i + 1];
+      if (a.name === b.name) continue;
+      const gc = havKm([a.lat, a.lon], [b.lat, b.lon]);
+      if (gc < 2) continue;
+      const rawMode = b.mode || 'car';
+      const effMode = (rawMode === 'flight' || gc > 900) ? 'flight' : (rawMode === 'train' ? 'train' : 'car');
+      const effKm = Math.round(gc * (effMode === 'flight' ? 1.03 : 1.24) * 10) / 10;
+      if (b.date) {
+        if (!dateMin || b.date < dateMin) dateMin = b.date;
+        if (!dateMax || b.date > dateMax) dateMax = b.date;
+      }
+      totalKm += effKm;
+      if (effMode === 'flight') flights++;
+      else if (effMode === 'train') trains++;
+      else carKm += effKm;
+      legs.push({
+        from: a.name,
+        to: b.name,
+        mode: effMode,
+        km: effKm,
+        intl: gc > 1400,
+        date: fmtShortDate(b.date),
+      });
+    }
+    if (!legs.length) throw new Error('Pick at least 2 different cities.');
+
+    const lats = hubs.map(h => h.lat);
+    const lons = hubs.map(h => h.lon);
+    const fileHash = await hashText('manual:' + JSON.stringify({ yr, stops: resolved.map(r => [r.name, r.mode, r.date]) }));
+    const lastStop = resolved[resolved.length - 1];
+
+    return {
+      file_hash: fileHash,
+      stats: {
+        year: yr,
+        date_start: dateMin || `${yr}-01-01`,
+        date_end: dateMax || `${yr}-12-31`,
+        total_km: Math.round(totalKm),
+        pct_earth: Math.max(1, Math.round(totalKm / 40075 * 100)),
+        trips: legs.length,
+        flights,
+        trains,
+        bike_km: 0,
+        car_km: Math.round(carKm),
+        total_visits: resolved.length,
+        glitches_removed: 0,
+        home_name: home.name,
+        home_visits: home.count,
+        top_cities: hubs.slice(0, 8).map(h => ({ name: h.name, lat: h.lat, lon: h.lon, visits: h.count, mode: h.mode })),
+        bounds: [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)],
+        default_punchline: `${titleCase(home.name)} to ${titleCase(lastStop.name)} — ${Math.round(totalKm).toLocaleString()} km`,
+      },
+      hubs,
+      legs,
+      home_edges: [],
+      home_bounds: [home.lat - 0.06, home.lat + 0.06, home.lon - 0.07, home.lon + 0.07],
+      web_edges: [],
+    };
+  }
+
+  global.MapReel = { parseTimeline, buildManualTrip, POPULAR_CITIES: Object.keys(POPULAR_CITIES), MapReelEngine };
 })(window);

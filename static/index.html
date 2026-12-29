@@ -223,9 +223,27 @@
     }
     .drop.wa { border-color: rgba(37, 211, 102, 0.5); background: rgba(37, 211, 102, 0.04); }
     .drop.wa:hover, .drop.wa.drag { border-color: #25d366; background: rgba(37, 211, 102, 0.12); }
+    .manualBox {
+      margin-top: 12px; padding: 14px; border-radius: 14px;
+      background: rgba(255, 224, 77, 0.05); border: 1px solid rgba(255, 224, 77, 0.3);
+    }
+    .manualBox summary { cursor: pointer; font-weight: 800; color: var(--gold); font-size: 13.5px; }
+    .stopList { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .stopRow {
+      display: grid; grid-template-columns: 1.4fr 0.8fr 0.9fr auto; gap: 6px; align-items: center;
+    }
+    .stopRow input, .stopRow select { padding: 9px 9px; font-size: 13px; border-radius: 10px; }
+    .stopDel {
+      border: 1px solid rgba(255, 92, 158, 0.45); background: rgba(255, 92, 158, 0.14);
+      color: #ff9ab8; border-radius: 10px; width: 34px; height: 36px; font-weight: 900; cursor: pointer;
+    }
     .hidden { display: none; }
     footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
-    @media (max-width: 520px) { .row, .helpRow { grid-template-columns: 1fr; } .stat b { font-size: 20px; } }
+    @media (max-width: 520px) {
+      .row, .helpRow { grid-template-columns: 1fr; }
+      .stopRow { grid-template-columns: 1fr 1fr; }
+      .stat b { font-size: 20px; }
+    }
   </style>
 </head>
 <body>
@@ -262,6 +280,26 @@
           <summary>Quick Steps: Where to export Timeline.json?</summary>
           <p><b>Android:</b> Settings → Location → Location services → Timeline → Export Timeline data → Save (Downloads).</p>
           <p><b>iPhone:</b> Google Maps → Profile icon → Settings → Location & Privacy → Export Timeline data → Save to Files.</p>
+        </details>
+        <details id="manualBox" class="manualBox">
+          <summary>📍 Location Timeline OFF? Build Manual Trip Reel (No JSON!)</summary>
+          <p style="font-size:12.5px;color:var(--muted);margin-top:6px;">Enter 2–10 cities (any town worldwide), pick Car / Train / Flight & optional dates — get the exact same 3D Map Reel!</p>
+          <div class="row" style="margin-top:4px;">
+            <div>
+              <label for="mYear">Year</label>
+              <input id="mYear" type="text" maxlength="4" value="2026" placeholder="2026">
+            </div>
+            <div>
+              <label>&nbsp;</label>
+              <button id="mDemoBtn" type="button" class="btn-help" style="width:100%;cursor:pointer;border-color:rgba(255,224,77,0.5);color:var(--gold);">⚡ Quick Demo Route</button>
+            </div>
+          </div>
+          <datalist id="citySuggest"></datalist>
+          <div id="stopList" class="stopList"></div>
+          <div class="helpRow">
+            <button id="addStopBtn" type="button" class="btn-help" style="cursor:pointer;">+ Add City Stop</button>
+            <button id="buildManualBtn" type="button" class="btn" style="margin-top:0;padding:11px 12px;font-size:13.5px;">Build Trip Reel</button>
+          </div>
         </details>
       </div>
     </div>
@@ -316,6 +354,19 @@
             <option value="none">No Audio (Add on IG)</option>
           </select>
         </div>
+      </div>
+
+      <div id="headerTagWrap">
+        <label for="headerTag">Top Header Label</label>
+        <select id="headerTag">
+          <option value="TRAVEL JOURNAL" selected>TRAVEL JOURNAL</option>
+          <option value="ROAD TRIP">ROAD TRIP</option>
+          <option value="BIKE TRIP">BIKE TRIP</option>
+          <option value="SOLO TRIP">SOLO TRIP</option>
+          <option value="FAMILY TRIP">FAMILY TRIP</option>
+          <option value="HONEYMOON">HONEYMOON</option>
+          <option value="WORLD TOUR">WORLD TOUR</option>
+        </select>
       </div>
 
       <label for="punch">Bottom Punchline Pill</label>
@@ -431,7 +482,7 @@
   <script>
     window.INIT_TAB = '__INIT_TAB__';
   </script>
-  <script src="/static/mapreel.js?v=9"></script>
+  <script src="/static/mapreel.js?v=10"></script>
   <script src="/static/whatsapp.js?v=2"></script>
   <script>
     const tabMap = document.getElementById('tabMap');
@@ -474,6 +525,7 @@
         durEl.innerHTML = '<option value="32">32 sec (Snappy)</option><option value="40" selected>40 sec (Recommended)</option><option value="48">48 sec (Extended)</option>';
         musEl.innerHTML = '<option value="wrapped_beat" selected>Emerald Synth Pop (122 BPM)</option><option value="chill">Late Night Lo-Fi Chill</option><option value="none">No Audio (Add on IG)</option>';
         document.getElementById('punch').placeholder = 'e.g. Aarav 56% vs Riya 44% · 91/100 vibe';
+        document.getElementById('headerTagWrap').classList.add('hidden');
       } else {
         document.getElementById('heroBadge').textContent = '3D Terrain Journal · Instant Browser Render';
         document.getElementById('heroTitle').innerHTML = 'Turn Your Year into a <span>Map Reel</span>';
@@ -481,6 +533,7 @@
         durEl.innerHTML = '<option value="30">30 sec (Fast)</option><option value="45" selected>45 sec (Recommended)</option><option value="60">60 sec (Extended)</option>';
         musEl.innerHTML = '<option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option><option value="cinematic">Cinematic Travel Pulse</option><option value="none">No Audio (Add on IG)</option>';
         document.getElementById('punch').placeholder = '...and yes, most of those were Delhi';
+        document.getElementById('headerTagWrap').classList.remove('hidden');
       }
     }
 
@@ -585,6 +638,7 @@
         duration: document.getElementById('dur').value,
         music: document.getElementById('music').value,
         punchline: document.getElementById('punch').value,
+        headerTag: document.getElementById('headerTag').value,
         savedAt: Date.now(),
       });
     }
@@ -825,6 +879,7 @@
           duration: Number(document.getElementById('dur').value),
           music: document.getElementById('music').value,
           punchline: document.getElementById('punch').value.trim(),
+          headerTag: document.getElementById('headerTag').value,
         });
 
         const [order] = await Promise.all([
@@ -937,6 +992,85 @@
     document.getElementById('clearSessionBtn').onclick = resetAll;
     document.getElementById('clearLockBtn').onclick = resetAll;
 
+    // Manual Trip Builder (for users with Google Location Timeline OFF)
+    (function initManualBuilder() {
+      const dl = document.getElementById('citySuggest');
+      if (dl && window.MapReel && Array.isArray(MapReel.POPULAR_CITIES)) {
+        MapReel.POPULAR_CITIES.forEach(c => {
+          const opt = document.createElement('option'); opt.value = c; dl.appendChild(opt);
+        });
+      }
+      const list = document.getElementById('stopList');
+      function addStopRow(city = '', mode = 'car', date = '') {
+        if (list.children.length >= 10) return;
+        const row = document.createElement('div'); row.className = 'stopRow';
+        row.innerHTML =
+          '<input type="text" class="sCity" list="citySuggest" placeholder="City (e.g. Manali)" maxlength="32">' +
+          '<select class="sMode"><option value="car">🚗 Car</option><option value="train">🚆 Train</option><option value="flight">✈️ Flight</option></select>' +
+          '<input type="date" class="sDate">' +
+          '<button type="button" class="stopDel" aria-label="Remove stop">×</button>';
+        row.querySelector('.sCity').value = city;
+        row.querySelector('.sMode').value = mode;
+        row.querySelector('.sDate').value = date;
+        row.querySelector('.stopDel').onclick = () => { if (list.children.length > 2) row.remove(); };
+        list.appendChild(row);
+      }
+      addStopRow('CHANDIGARH', 'car', '2026-01-10');
+      addStopRow('MANALI', 'car', '2026-05-14');
+      addStopRow('DELHI', 'car', '2026-08-20');
+
+      document.getElementById('addStopBtn').onclick = () => addStopRow('', 'car', '');
+      document.getElementById('mDemoBtn').onclick = () => {
+        list.innerHTML = '';
+        addStopRow('CHANDIGARH', 'car', '2026-01-12');
+        addStopRow('MANALI', 'car', '2026-03-18');
+        addStopRow('DELHI', 'train', '2026-06-04');
+        addStopRow('GOA', 'flight', '2026-09-22');
+        addStopRow('DUBAI', 'flight', '2026-12-10');
+      };
+      document.getElementById('buildManualBtn').onclick = async () => {
+        clearErr();
+        const btn = document.getElementById('buildManualBtn');
+        const stops = [...list.querySelectorAll('.stopRow')].map(r => ({
+          city: r.querySelector('.sCity').value.trim(),
+          mode: r.querySelector('.sMode').value,
+          date: r.querySelector('.sDate').value,
+        })).filter(s => s.city);
+        if (stops.length < 2) { showErr('Please enter at least 2 cities.'); return; }
+        btn.disabled = true; btn.textContent = 'Building...';
+        try {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+          if (engine) { engine.stopPreview(); engine = null; }
+          const nextParsed = await MapReel.buildManualTrip(
+            stops,
+            document.getElementById('mYear').value.trim() || '2026',
+            msg => { btn.textContent = msg; }
+          );
+          const sameAsCurrent = parsedData && parsedData.file_hash && parsedData.file_hash === nextParsed.file_hash;
+          parsedData = nextParsed;
+          const paidLic = getPaidLicense(parsedData.file_hash);
+          if (paidLic) {
+            currentOrder = paidLic.orderId;
+            currentOrderObj = paidLic.order || { id: paidLic.orderId, paid: true, unlock_token: paidLic.unlockToken };
+            unlockToken = paidLic.unlockToken;
+            renderBtn.textContent = 'Already Paid — Generate & Download (Free)';
+          } else if (!sameAsCurrent) {
+            currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
+            await cacheClear();
+            renderBtn.textContent = 'Generate Instant Preview';
+          }
+          document.getElementById('punch').value = parsedData.stats.default_punchline || '';
+          showStats(parsedData.stats);
+          saveSession();
+          statsCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (e) {
+          showErr(e.message || 'Could not build manual trip.');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Build Trip Reel';
+        }
+      };
+    })();
+
     // Feedback / Comment section
     let fbRating = 5;
     const fbStars = document.querySelectorAll('#fbStars .starBtn');
@@ -1020,6 +1154,7 @@
       document.getElementById('dur').value = saved.duration || (savedMode === 'wa' ? '40' : '45');
       document.getElementById('music').value = saved.music || (savedMode === 'wa' ? 'wrapped_beat' : 'punjabi_fast');
       document.getElementById('punch').value = saved.punchline || parsedData.stats.default_punchline || '';
+      if (saved.headerTag) document.getElementById('headerTag').value = saved.headerTag;
       showStats(parsedData.stats);
 
       const savedExport = await cacheGet('export');
@@ -1064,6 +1199,7 @@
             duration: Number(document.getElementById('dur').value),
             music: document.getElementById('music').value,
             punchline: document.getElementById('punch').value.trim(),
+            headerTag: document.getElementById('headerTag').value,
           });
           await engine.prepare(msg => {
             document.getElementById('stageTxt').textContent = msg;
