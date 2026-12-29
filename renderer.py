@@ -670,13 +670,13 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
         if (fi - local_f) % 45 == 0:
             prog("rendering_tour", 42 + 44 * ((fi - local_f) / max(1, total_f - local_f)))
 
-    # 4) Encode final H.264/AAC MP4
+    # 4) Encode final H.264/AAC MP4 (low-RAM settings for free-tier containers)
     prog("encoding", 88)
     cmd = ["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS),
            "-i", os.path.join(frames_dir, "f_%04d.jpg")]
     if wav_path and os.path.exists(wav_path):
         cmd += ["-i", wav_path, "-c:a", "aac", "-b:a", "192k", "-shortest"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+    cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-threads", "2",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4]
     subprocess.run(cmd, check=True)
     prog("done", 100)

@@ -194,14 +194,31 @@
     drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
     fileInput.onchange = () => { if (fileInput.files[0]) upload(fileInput.files[0]); };
 
+    async function stripRawSignals(file) {
+      // Drop huge unused rawSignals/userLocationProfile in browser: 140 MB -> ~2-4 MB
+      const text = await file.text();
+      const obj = JSON.parse(text);
+      const slim = {};
+      if (obj.semanticSegments) slim.semanticSegments = obj.semanticSegments;
+      else if (obj.timelineObjects) slim.timelineObjects = obj.timelineObjects;
+      else return file;
+      return new File([JSON.stringify(slim)], file.name, { type: 'application/json' });
+    }
+
     async function upload(file) {
       clearErr();
       if (pollTimer) clearInterval(pollTimer);
       statsCard.classList.add('hidden'); progCard.classList.add('hidden'); doneCard.classList.add('hidden');
-      drop.querySelector('strong').textContent = `Analyzing ${file.name}...`;
-      const fd = new FormData();
-      fd.append('file', file);
+      const strong = drop.querySelector('strong');
       try {
+        let uploadFile = file;
+        if (file.size > 5 * 1024 * 1024) {
+          strong.textContent = `Optimizing ${(file.size / 1048576).toFixed(0)} MB file in browser...`;
+          uploadFile = await stripRawSignals(file);
+        }
+        strong.textContent = `Uploading ${(uploadFile.size / 1048576).toFixed(1)} MB & analyzing trips...`;
+        const fd = new FormData();
+        fd.append('file', uploadFile);
         const res = await fetch('/api/analyze', { method: 'POST', body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Upload failed');
@@ -223,9 +240,9 @@
         });
         statsCard.classList.remove('hidden');
       } catch (e) {
-        showErr(e.message);
+        showErr(e.message || 'Upload failed — try a smaller JSON or retry in 1 min.');
       } finally {
-        drop.querySelector('strong').textContent = 'Drop Timeline.json here or tap to choose';
+        strong.textContent = 'Drop Timeline.json here or tap to choose';
       }
     }
 
