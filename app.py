@@ -223,6 +223,11 @@ def timeline_reel_page():
     )
 
 
+@app.get("/google78c83f34393e2bda.html", response_class=HTMLResponse)
+def google_verify_file():
+    return HTMLResponse("google-site-verification: google78c83f34393e2bda.html")
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots_txt():
     body = (
