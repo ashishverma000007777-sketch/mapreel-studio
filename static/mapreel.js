@@ -801,6 +801,7 @@
     }
 
     renderFrame(fi, watermark) {
+      fi = Math.max(0, Math.min(this.totalF - 1, fi | 0));
       const ctx = this.ctx;
       const st = this.parsed.stats;
       const hubs = this.parsed.hubs;
@@ -809,8 +810,8 @@
       ctx.fillRect(0, 0, W, H);
 
       if (fi < this.localF && this.pxH.length) {
-        const u = fi / Math.max(1, this.localF - 1);
-        const cur = Math.floor(u * this.pxH.length);
+        const u = Math.max(0, Math.min(1, fi / Math.max(1, this.localF - 1)));
+        const cur = Math.max(0, Math.min(this.pxH.length, Math.floor(u * this.pxH.length)));
         if (cur < this.lastTraceIdx) this.resetTrace();
         const sparks = [];
         for (let k = this.lastTraceIdx; k < cur; k++) {
@@ -844,7 +845,7 @@
         ctx.restore();
         ctx.drawImage(this.hor, 0, 0);
         drawHero(ctx, st.total_km * 0.35 * u, `${hubs[0].name} · LIVE TRACE`);
-        const cday = this.pxH[Math.min(cur, this.pxH.length - 1)][0];
+        const cday = this.pxH[Math.max(0, Math.min(cur, this.pxH.length - 1))][0];
         drawPill(ctx, W * 0.5, 1690, `${cday}  ·  ${cur.toLocaleString()} / ${this.pxH.length.toLocaleString()} PATHS`, 'rgba(10, 16, 30, 0.92)', '#42ffd2', 24);
       } else {
         const tourN = Math.max(1, this.finaleF - this.localF);
@@ -965,9 +966,9 @@
       this.stopPreview();
       this.resetTrace();
       const t0 = performance.now();
-      const step = now => {
-        const elapsed = ((now - t0) / 1000) % this.dur;
-        const fi = Math.min(this.totalF - 1, Math.floor(elapsed * FPS));
+      const step = () => {
+        const elapsed = Math.max(0, (performance.now() - t0) / 1000) % this.dur;
+        const fi = Math.max(0, Math.min(this.totalF - 1, Math.floor(elapsed * FPS)));
         this.renderFrame(fi, true);
         this.rafId = requestAnimationFrame(step);
       };
@@ -1013,11 +1014,16 @@
       const chunks = [];
       const recOpts = { videoBitsPerSecond: 6_000_000 };
       if (mimeType) recOpts.mimeType = mimeType;
-      const rec = new MediaRecorder(stream, recOpts);
+      let rec;
+      try {
+        rec = new MediaRecorder(stream, recOpts);
+      } catch (_) {
+        rec = new MediaRecorder(stream);
+      }
       rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
 
       const doneP = new Promise((resolve, reject) => {
-        rec.onstop = () => resolve(new Blob(chunks, { type: mimeType || `video/${ext}` }));
+        rec.onstop = () => resolve(new Blob(chunks, { type: rec.mimeType || mimeType || `video/${ext}` }));
         rec.onerror = e => reject(e.error || new Error('Recording failed.'));
       });
 
@@ -1027,26 +1033,33 @@
 
       const startT = performance.now();
       const totalMs = this.dur * 1000;
-      await new Promise(resolve => {
-        const tick = now => {
-          const elapsed = now - startT;
-          const fi = Math.min(this.totalF - 1, Math.floor((elapsed / 1000) * FPS));
-          this.renderFrame(fi, false);
-          if (onProgress) onProgress(Math.min(99, Math.round((elapsed / totalMs) * 100)));
-          if (elapsed >= totalMs) return resolve();
+      try {
+        await new Promise((resolve, reject) => {
+          const tick = () => {
+            try {
+              const elapsed = Math.max(0, performance.now() - startT);
+              const fi = Math.max(0, Math.min(this.totalF - 1, Math.floor((elapsed / 1000) * FPS)));
+              this.renderFrame(fi, false);
+              if (onProgress) onProgress(Math.min(99, Math.round((elapsed / totalMs) * 100)));
+              if (elapsed >= totalMs) return resolve();
+              requestAnimationFrame(tick);
+            } catch (err) {
+              reject(err);
+            }
+          };
           requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      });
-
-      rec.stop();
-      if (srcNode) { try { srcNode.stop(); } catch (_) {} }
-      if (audioCtx) { try { await audioCtx.close(); } catch (_) {} }
-      stream.getTracks().forEach(t => t.stop());
+        });
+      } finally {
+        if (rec.state !== 'inactive') { try { rec.stop(); } catch (_) {} }
+        if (srcNode) { try { srcNode.stop(); } catch (_) {} }
+        if (audioCtx) { try { await audioCtx.close(); } catch (_) {} }
+        stream.getTracks().forEach(t => t.stop());
+      }
 
       const blob = await doneP;
+      const finalExt = (blob.type || '').includes('mp4') ? 'mp4' : 'webm';
       if (onProgress) onProgress(100);
-      return { blob, ext, mimeType: blob.type };
+      return { blob, ext: finalExt, mimeType: blob.type };
     }
   }
 
