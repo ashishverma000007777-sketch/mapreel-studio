@@ -97,6 +97,15 @@
     }
     video { width: 100%; max-height: 540px; border-radius: 14px; background: #000; margin-top: 10px; }
     .helpRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .demoBox { text-align: center; margin-bottom: 16px; }
+    .demoBox video {
+      width: 100%; max-width: 260px; aspect-ratio: 9 / 16;
+      border-radius: 18px; border: 1px solid var(--line);
+      background: #040810; display: block; margin: 10px auto 8px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+      object-fit: cover;
+    }
+    .demoBox small { color: var(--muted); font-size: 12px; display: block; }
     .btn-help {
       display: flex; align-items: center; justify-content: center; gap: 6px;
       text-decoration: none; padding: 11px 12px; border-radius: 12px;
@@ -126,6 +135,12 @@
       <h1>Turn Your Year into a <span>Map Reel</span></h1>
       <p>Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <b>₹99</b> via UPI.</p>
     </header>
+
+    <div class="card demoBox">
+      <strong style="font-size:14px;color:var(--gold);letter-spacing:.04em;text-transform:uppercase;">10-Sec Sample Output</strong>
+      <video src="/static/demo_10s.mp4" poster="/static/demo_poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+      <small>3D Himalayan relief · One-by-one live route zoom · No watermark after unlock</small>
+    </div>
 
     <div class="card">
       <div id="drop" class="drop">
