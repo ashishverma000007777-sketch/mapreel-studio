@@ -122,6 +122,24 @@
     }
     .guideBox summary { cursor: pointer; font-weight: 800; color: var(--cyan); }
     .guideBox p { margin-top: 6px; }
+    .stars { display: flex; gap: 6px; margin: 6px 0 2px; }
+    .starBtn {
+      background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: var(--muted);
+      border-radius: 10px; padding: 6px 11px; font-size: 16px; cursor: pointer;
+    }
+    .starBtn.on { background: rgba(255,224,77,0.18); border-color: rgba(255,224,77,0.6); color: var(--gold); }
+    textarea {
+      width: 100%; background: rgba(5,11,24,0.9); color: var(--text);
+      border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px;
+      font-size: 14px; font-family: inherit; resize: vertical; min-height: 76px;
+    }
+    .fbList { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .fbItem {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 12px 14px;
+    }
+    .fbHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+    .fbText { font-size: 13.5px; color: #dce8ff; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
     .err { color: #ff8aa8; background: rgba(255, 92, 158, 0.1); padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; }
     .hidden { display: none; }
     footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
@@ -255,13 +273,36 @@
       <button id="clearSessionBtn" type="button" class="btn-ghost">Done — Start New Reel</button>
     </div>
 
+    <!-- FEEDBACK & REVIEWS -->
+    <div id="fbCard" class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <strong>Feedback & Reviews</strong>
+        <span id="fbSummary" style="font-size:12.5px;color:var(--gold);font-weight:800;"></span>
+      </div>
+      <label for="fbName">Your Name (optional)</label>
+      <input id="fbName" type="text" maxlength="40" placeholder="e.g. Rohit">
+      <label>Rating</label>
+      <div class="stars" id="fbStars">
+        <button type="button" class="starBtn on" data-r="1">★</button>
+        <button type="button" class="starBtn on" data-r="2">★</button>
+        <button type="button" class="starBtn on" data-r="3">★</button>
+        <button type="button" class="starBtn on" data-r="4">★</button>
+        <button type="button" class="starBtn on" data-r="5">★</button>
+      </div>
+      <label for="fbComment">Comment / Suggestion</label>
+      <textarea id="fbComment" maxlength="300" placeholder="Reel kaisi lagi? Koi feature chahiye ho to likho..."></textarea>
+      <button id="fbBtn" type="button" class="btn">Post Feedback</button>
+      <div id="fbMsg" class="err hidden"></div>
+      <div id="fbList" class="fbList"></div>
+    </div>
+
     <footer>
       100% browser-side rendering · Your Timeline JSON stays cached locally until you start a new reel.<br>
       <a href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener" style="color:#5ef296;text-decoration:none;font-weight:700;">Need help? Chat on WhatsApp</a>
     </footer>
   </div>
 
-  <script src="/static/mapreel.js?v=7"></script>
+  <script src="/static/mapreel.js?v=8"></script>
   <script>
     const drop = document.getElementById('drop');
     const fileInput = document.getElementById('fileInput');
@@ -328,6 +369,25 @@
         });
       } catch (_) {}
     }
+    // Per-file-hash paid license store (same JSON = free unlimited re-download; new JSON = pay again)
+    const PAID_HASHES_KEY = 'mapreel_paid_hashes_v1';
+    function getPaidHashes() {
+      try { return JSON.parse(localStorage.getItem(PAID_HASHES_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function savePaidHash(hash, orderObj, token) {
+      if (!hash || !token) return;
+      try {
+        const m = getPaidHashes();
+        m[hash] = { orderId: orderObj.id, order: orderObj, unlockToken: token, paidAt: Date.now() };
+        localStorage.setItem(PAID_HASHES_KEY, JSON.stringify(m));
+      } catch (_) {}
+    }
+    function getPaidLicense(hash) {
+      if (!hash) return null;
+      const entry = getPaidHashes()[hash];
+      return entry && entry.unlockToken ? entry : null;
+    }
+
     function saveSession() {
       if (!parsedData) return;
       cacheSet('session', {
@@ -393,9 +453,20 @@
       previewCard.classList.add('hidden'); doneCard.classList.add('hidden');
       const strong = drop.querySelector('strong');
       try {
-        parsedData = await MapReel.parseTimeline(file, msg => { strong.textContent = msg; });
-        currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
-        await cacheClear();
+        const nextParsed = await MapReel.parseTimeline(file, msg => { strong.textContent = msg; });
+        const sameAsCurrent = parsedData && parsedData.file_hash && parsedData.file_hash === nextParsed.file_hash;
+        parsedData = nextParsed;
+        const paidLic = getPaidLicense(parsedData.file_hash);
+        if (paidLic) {
+          // Exact same JSON already paid — keep unlocked for unlimited free re-downloads!
+          currentOrder = paidLic.orderId;
+          currentOrderObj = paidLic.order || { id: paidLic.orderId, paid: true, unlock_token: paidLic.unlockToken };
+          unlockToken = paidLic.unlockToken;
+        } else if (!sameAsCurrent) {
+          // Brand-new JSON file — clear previous unlock/export so payment is required again!
+          currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
+          await cacheClear();
+        }
         const s = parsedData.stats;
         // Auto-select 60 sec for big 15,000+ km or multi-trip timelines so pacing stays calm & readable
         const durEl = document.getElementById('dur');
@@ -405,6 +476,12 @@
         document.getElementById('punch').value = s.default_punchline || '';
         showStats(s);
         saveSession();
+        if (paidLic) {
+          clearErr();
+          renderBtn.textContent = 'Already Paid — Generate & Download (Free)';
+        } else {
+          renderBtn.textContent = 'Generate Instant Preview';
+        }
       } catch (e) {
         showErr(e.message || 'Could not parse Timeline JSON.');
       } finally {
@@ -426,6 +503,7 @@
 
       if (j.paid && j.unlock_token) {
         unlockToken = j.unlock_token;
+        if (parsedData && parsedData.file_hash) savePaidHash(parsedData.file_hash, j, j.unlock_token);
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         paySection.classList.add('hidden');
         unlockSection.classList.remove('hidden');
@@ -461,17 +539,24 @@
 
       try {
         const s = parsedData.stats;
-        const orderPromise = fetch('/api/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            stats: { year: s.year, home_name: s.home_name, total_km: s.total_km, trips: s.trips, pct_earth: s.pct_earth }
-          })
-        }).then(async r => {
-          const d = await r.json();
-          if (!r.ok) throw new Error(d.detail || 'Could not create order.');
-          return d;
-        });
+        const paidLic = getPaidLicense(parsedData.file_hash);
+        const orderPromise = paidLic
+          ? Promise.resolve(Object.assign({}, paidLic.order, {
+              id: paidLic.orderId, paid: true, unlock_token: paidLic.unlockToken,
+              price_inr: (paidLic.order && paidLic.order.price_inr) || 49,
+            }))
+          : fetch('/api/orders', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                file_hash: parsedData.file_hash || null,
+                stats: { year: s.year, home_name: s.home_name, total_km: s.total_km, trips: s.trips, pct_earth: s.pct_earth }
+              })
+            }).then(async r => {
+              const d = await r.json();
+              if (!r.ok) throw new Error(d.detail || 'Could not create order.');
+              return d;
+            });
 
         if (engine) engine.stopPreview();
         engine = new MapReel.MapReelEngine(canvas, parsedData, {
@@ -590,6 +675,79 @@
     document.getElementById('clearSessionBtn').onclick = resetAll;
     document.getElementById('clearLockBtn').onclick = resetAll;
 
+    // Feedback / Comment section
+    let fbRating = 5;
+    const fbStars = document.querySelectorAll('#fbStars .starBtn');
+    fbStars.forEach(btn => {
+      btn.onclick = () => {
+        fbRating = Number(btn.dataset.r) || 5;
+        fbStars.forEach(b => b.classList.toggle('on', Number(b.dataset.r) <= fbRating));
+      };
+    });
+    function renderFeedback(data) {
+      const list = document.getElementById('fbList');
+      const sum = document.getElementById('fbSummary');
+      list.innerHTML = '';
+      sum.textContent = data.count > 0 ? `★ ${data.avg_rating} · ${data.count} review${data.count === 1 ? '' : 's'}` : '';
+      if (!data.items || !data.items.length) {
+        const empty = document.createElement('p');
+        empty.style.cssText = 'font-size:13px;color:var(--muted);text-align:center;';
+        empty.textContent = 'Be the first to leave feedback!';
+        list.appendChild(empty);
+        return;
+      }
+      data.items.forEach(item => {
+        const card = document.createElement('div'); card.className = 'fbItem';
+        const head = document.createElement('div'); head.className = 'fbHead';
+        const name = document.createElement('b'); name.textContent = item.name || 'Anonymous';
+        const right = document.createElement('span');
+        right.style.cssText = 'color:var(--gold);font-size:12px;font-weight:700;';
+        const dt = item.created_at ? new Date(item.created_at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
+        right.textContent = '★'.repeat(Math.max(1, Math.min(5, item.rating || 5))) + (dt ? ` · ${dt}` : '');
+        head.appendChild(name); head.appendChild(right);
+        const body = document.createElement('div'); body.className = 'fbText';
+        body.textContent = item.comment || '';
+        card.appendChild(head); card.appendChild(body);
+        list.appendChild(card);
+      });
+    }
+    async function loadFeedback() {
+      try {
+        const r = await fetch('/api/feedback');
+        if (r.ok) renderFeedback(await r.json());
+      } catch (_) {}
+    }
+    document.getElementById('fbBtn').onclick = async () => {
+      const msg = document.getElementById('fbMsg');
+      msg.classList.add('hidden');
+      const comment = document.getElementById('fbComment').value.trim();
+      const name = document.getElementById('fbName').value.trim();
+      if (comment.length < 3) {
+        msg.textContent = 'Please write at least 3 characters.';
+        msg.classList.remove('hidden');
+        return;
+      }
+      const btn = document.getElementById('fbBtn');
+      btn.disabled = true; btn.textContent = 'Posting...';
+      try {
+        const r = await fetch('/api/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, rating: fbRating, comment }),
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || 'Could not post feedback.');
+        document.getElementById('fbComment').value = '';
+        await loadFeedback();
+      } catch (e) {
+        msg.textContent = e.message;
+        msg.classList.remove('hidden');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Post Feedback';
+      }
+    };
+    loadFeedback();
+
     // Restore saved session immediately after accidental browser refresh
     (async function restoreSession() {
       const saved = await cacheGet('session');
@@ -631,6 +789,7 @@
           unlockToken = saved.unlockToken;
           currentOrderObj.paid = true;
           currentOrderObj.unlock_token = saved.unlockToken;
+          if (parsedData.file_hash) savePaidHash(parsedData.file_hash, currentOrderObj, saved.unlockToken);
         }
         progCard.classList.remove('hidden');
         document.getElementById('stageTxt').textContent = 'Restoring your saved reel...';

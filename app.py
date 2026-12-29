@@ -11,7 +11,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Body, FastAPI, Form, HTTPException, Query
+from fastapi import Body, FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -19,6 +19,7 @@ BASE = Path(__file__).parent
 JOBS_DIR = BASE / "jobs"
 JOBS_DIR.mkdir(exist_ok=True)
 INDEX_FILE = JOBS_DIR / "jobs_index.json"
+FEEDBACK_FILE = JOBS_DIR / "feedback.json"
 BORDERS_FILE = BASE / "assets" / "countries-50m.json"
 
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", str(24 * 3600)))
@@ -41,7 +42,28 @@ app = FastAPI(title="MapReel Studio API", version="2.0.0")
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 JOBS: dict[str, dict] = {}
+FEEDBACK: list[dict] = []
+FB_RATE: dict[str, float] = {}
 LOCK = threading.Lock()
+
+
+def _load_feedback():
+    if FEEDBACK_FILE.exists():
+        try:
+            data = json.loads(FEEDBACK_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                FEEDBACK.extend(data[-100:])
+        except Exception:
+            pass
+
+
+def _save_feedback():
+    try:
+        tmp = FEEDBACK_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(FEEDBACK[-100:]), encoding="utf-8")
+        tmp.replace(FEEDBACK_FILE)
+    except Exception:
+        pass
 
 
 def _load_index():
@@ -71,6 +93,7 @@ def _save_index():
 
 
 _load_index()
+_load_feedback()
 
 
 def _check_admin(key: str):
@@ -125,6 +148,7 @@ def _public_job(j: dict) -> dict:
         "stage": j.get("stage", "browser_rendered"),
         "progress": j.get("progress", 100),
         "stats": j.get("stats"),
+        "file_hash": j.get("file_hash"),
         "paid": paid,
         "payment_status": j.get("payment_status", "unpaid"),
         "price_inr": PRICE_INR,
@@ -180,17 +204,25 @@ def health():
 
 @app.post("/api/orders")
 def create_order(payload: dict = Body(default={})):
-    """Create a lightweight unlock order. All Timeline parsing & rendering run in the browser."""
+    """Create a lightweight unlock order. Reuses paid order for exact same file_hash; new JSON asks for payment."""
     _cleanup_old_jobs()
-    stats = _sanitize_stats((payload or {}).get("stats"))
-    job_id = uuid.uuid4().hex[:10].upper()
+    raw = payload or {}
+    stats = _sanitize_stats(raw.get("stats"))
+    raw_hash = re.sub(r"[^a-f0-9]", "", str(raw.get("file_hash") or "").lower())
+    file_hash = raw_hash if 16 <= len(raw_hash) <= 64 else None
     with LOCK:
+        if file_hash:
+            for existing in JOBS.values():
+                if existing.get("file_hash") == file_hash and existing.get("paid"):
+                    return _public_job(existing)
+        job_id = uuid.uuid4().hex[:10].upper()
         JOBS[job_id] = {
             "id": job_id,
             "status": "ready",
             "stage": "browser_rendered",
             "progress": 100,
             "stats": stats,
+            "file_hash": file_hash,
             "created_at": time.time(),
             "paid": False,
             "payment_status": "unpaid",
@@ -238,6 +270,63 @@ def delete_job(job_id: str):
         JOBS.pop(job_id, None)
         _save_index()
     return {"deleted": True}
+
+
+# --- PUBLIC FEEDBACK / COMMENTS ---
+@app.get("/api/feedback")
+def list_feedback():
+    with LOCK:
+        items = list(reversed(FEEDBACK[-30:]))
+        avg = round(sum(x.get("rating", 5) for x in FEEDBACK) / len(FEEDBACK), 1) if FEEDBACK else 0
+        count = len(FEEDBACK)
+    return {"items": items, "count": count, "avg_rating": avg}
+
+
+@app.post("/api/feedback")
+def post_feedback(request: Request, payload: dict = Body(default={})):
+    raw = payload or {}
+    name = str(raw.get("name") or "").strip()[:40] or "Anonymous"
+    comment = str(raw.get("comment") or "").strip()[:300]
+    try:
+        rating = max(1, min(5, int(raw.get("rating") or 5)))
+    except Exception:
+        rating = 5
+    if len(comment) < 3:
+        raise HTTPException(400, "Please write at least 3 characters.")
+
+    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+        request.client.host if request.client else "unknown"
+    )
+    now = time.time()
+    with LOCK:
+        last = FB_RATE.get(ip, 0)
+        if now - last < 15:
+            raise HTTPException(429, "Please wait a few seconds before posting again.")
+        FB_RATE[ip] = now
+        entry = {
+            "id": uuid.uuid4().hex[:8].upper(),
+            "name": name,
+            "rating": rating,
+            "comment": comment,
+            "created_at": int(now),
+        }
+        FEEDBACK.append(entry)
+        if len(FEEDBACK) > 100:
+            del FEEDBACK[:-100]
+        _save_feedback()
+    return entry
+
+
+@app.delete("/api/admin/feedback/{fid}")
+def admin_delete_feedback(fid: str, key: str = Query(...)):
+    _check_admin(key)
+    with LOCK:
+        before = len(FEEDBACK)
+        FEEDBACK[:] = [x for x in FEEDBACK if x.get("id") != fid]
+        if len(FEEDBACK) == before:
+            raise HTTPException(404, "Comment not found.")
+        _save_feedback()
+    return {"ok": True, "deleted": fid}
 
 
 # --- ADMIN MANUAL UPI APPROVAL ---
@@ -291,6 +380,20 @@ def admin_page(key: str = Query(...)):
             f"</div></div>"
         )
     body = "".join(rows) or "<p style='color:#98a9c8'>No orders yet.</p>"
+    fb_rows = []
+    with LOCK:
+        fb_items = list(reversed(FEEDBACK[-30:]))
+    for f in fb_items:
+        fid = html.escape(str(f.get("id", "")))
+        fn = html.escape(str(f.get("name", "Anonymous")))
+        fc = html.escape(str(f.get("comment", "")))
+        fr = "★" * int(f.get("rating", 5))
+        fb_rows.append(
+            f"<div class='row'><div><b>{fn}</b> <span style='color:#ffe04d'>{fr}</span><br>"
+            f"<small>{fc}</small></div>"
+            f"<div class='acts'><button onclick=\"del('/api/admin/feedback/{fid}')\" class='no'>Delete</button></div></div>"
+        )
+    fb_body = "".join(fb_rows) or "<p style='color:#98a9c8'>No feedback yet.</p>"
     return f"""<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MapReel Admin</title><style>
 body{{background:#050b18;color:#eef4ff;font-family:system-ui,sans-serif;padding:20px;max-width:720px;margin:auto}}
@@ -301,5 +404,10 @@ button{{border:0;border-radius:10px;padding:10px 14px;font-weight:800;cursor:poi
 </style></head><body><h2>MapReel Admin — Verify ₹{PRICE_INR} UPI</h2>
 <p><small>Check exact ₹{PRICE_INR} + UTR in your UPI/bank app before clicking Approve. Browser renders all videos locally (zero queue).</small></p>
 {body}
-<script>async function act(u){{await fetch(u+'?key={urllib.parse.quote(key)}',{{method:'POST'}});location.reload();}}</script>
+<h3 style="margin-top:28px">Feedback Comments</h3>
+{fb_body}
+<script>
+async function act(u){{await fetch(u+'?key={urllib.parse.quote(key)}',{{method:'POST'}});location.reload();}}
+async function del(u){{await fetch(u+'?key={urllib.parse.quote(key)}',{{method:'DELETE'}});location.reload();}}
+</script>
 </body></html>"""

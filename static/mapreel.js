@@ -109,9 +109,28 @@
     return `${lat.toFixed(1)}N,${lon.toFixed(1)}E`;
   }
 
+  async function hashText(text) {
+    try {
+      if (global.crypto && global.crypto.subtle) {
+        const buf = new TextEncoder().encode(text);
+        const dig = await global.crypto.subtle.digest('SHA-256', buf);
+        return Array.from(new Uint8Array(dig)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (_) {}
+    // Fallback FNV-1a double-hash if SubtleCrypto is unavailable
+    let h1 = 0x811c9dc5, h2 = 0x1000193;
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    }
+    return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0') + text.length.toString(16).padStart(8, '0');
+  }
+
   async function parseTimeline(file, onStatus) {
     if (onStatus) onStatus('Reading Timeline JSON locally (never uploaded)...');
     const text = await file.text();
+    const fileHash = await hashText(text);
     const data = JSON.parse(text);
 
     let totalKm = 0, tripsGe10 = 0, flights = 0, trains = 0, bikeKm = 0, carKm = 0, glitches = 0;
@@ -371,6 +390,7 @@
     const second = topHubs[1] || home;
 
     return {
+      file_hash: fileHash,
       stats: {
         year,
         date_start: dateMin,
