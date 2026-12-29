@@ -61,10 +61,7 @@
     .stat span { color: var(--muted); font-size: 12px; }
     .pink { color: var(--pink); } .cyan { color: var(--cyan); } .gold { color: var(--gold); }
     .cities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip {
-      font-size: 12px; padding: 5px 10px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07); color: #dce8ff;
-    }
+    .chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: #dce8ff; }
     label { display: block; font-size: 13px; font-weight: 700; color: #cfe0ff; margin: 14px 0 6px; }
     select, input[type=text] {
       width: 100%; background: rgba(5, 11, 24, 0.9); color: var(--text);
@@ -72,22 +69,28 @@
     }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .btn {
-      width: 100%; margin-top: 18px; border: 0; border-radius: 14px; padding: 14px;
-      font-size: 15px; font-weight: 800; cursor: pointer;
+      width: 100%; margin-top: 16px; border: 0; border-radius: 14px; padding: 14px;
+      font-size: 15px; font-weight: 800; cursor: pointer; text-align: center; text-decoration: none; display: block;
       background: linear-gradient(90deg, #00d4ff, #42ffb2); color: #03101d;
-      transition: transform .12s ease, opacity .15s;
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-upi { background: linear-gradient(90deg, #ffe04d, #ff9f43); color: #161004; }
     .btn-ghost {
-      display: inline-block; text-align: center; text-decoration: none;
-      margin-top: 12px; padding: 12px 16px; border-radius: 12px; width: 100%;
+      display: block; text-align: center; text-decoration: none;
+      margin-top: 10px; padding: 12px 16px; border-radius: 12px; width: 100%;
       background: rgba(255, 255, 255, 0.08); color: var(--text); font-weight: 700;
       border: 1px solid var(--line); cursor: pointer;
     }
     .bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 12px 0 8px; }
     .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .3s ease; }
     .status { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
+    .poster { width: 100%; max-width: 300px; border-radius: 14px; display: block; margin: 12px auto; border: 1px solid var(--line); }
+    .qrBox { text-align: center; background: #fff; border-radius: 16px; padding: 12px; width: 220px; margin: 14px auto; }
+    .qrBox img { width: 196px; height: 196px; display: block; margin: 0 auto; }
+    .pendingNote {
+      background: rgba(255, 224, 77, 0.1); border: 1px solid rgba(255, 224, 77, 0.4);
+      color: var(--gold); padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; text-align: center;
+    }
     video { width: 100%; max-height: 540px; border-radius: 14px; background: #000; margin-top: 10px; }
     .err { color: #ff8aa8; background: rgba(255, 92, 158, 0.1); padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; }
     .hidden { display: none; }
@@ -100,13 +103,13 @@
     <header>
       <div class="badge">Curved 3D Globe · Live Path Trace</div>
       <h1>Turn Your Year into a <span>Map Reel</span></h1>
-      <p>Upload your Google Maps <b>Timeline.json</b> — get a vertical 1080×1920 reel with live local tracing, neon route beams & fast Punjabi dhol beats.</p>
+      <p>Upload your Google Maps <b>Timeline.json</b> — generate a 1080×1920 reel with live local tracing & fast Punjabi beats. Full HD MP4 unlocks for <b>₹99</b> after verification.</p>
     </header>
 
     <div class="card">
       <div id="drop" class="drop">
         <strong>Drop Timeline.json here or tap to choose</strong>
-        <small>Supports Android <code>semanticSegments</code> & legacy <code>timelineObjects</code> · Auto-deleted after 2 hrs</small>
+        <small>Heavy <code>rawSignals</code> are stripped right in your browser · Auto-deleted after expiry</small>
         <input id="fileInput" type="file" accept=".json,application/json">
       </div>
       <div id="err" class="err hidden"></div>
@@ -146,23 +149,50 @@
       <label for="punch">Bottom Punchline Pill</label>
       <input id="punch" type="text" maxlength="80" placeholder="...and yes, most of those were Delhi">
 
-      <button id="renderBtn" class="btn">Generate 1080×1920 Reel</button>
+      <button id="renderBtn" class="btn">Generate My Map Reel</button>
     </div>
 
     <div id="progCard" class="card hidden">
-      <strong id="progTitle">Rendering your reel...</strong>
+      <strong>Rendering your reel...</strong>
       <div class="bar"><i id="barFill"></i></div>
       <div class="status"><span id="stageTxt">Queued</span><span id="pctTxt">0%</span></div>
     </div>
 
+    <!-- STRICT PAYWALL CARD (shown when render is done and NOT paid yet) -->
+    <div id="payCard" class="card hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>Your Reel is Ready — Locked</strong>
+        <span id="priceBadge" class="gold" style="font-weight:900;">₹99</span>
+      </div>
+      <img id="posterImg" class="poster" alt="Locked reel preview">
+      <p style="font-size:13px;color:var(--muted);text-align:center;">
+        Job ID: <b id="jobIdTxt" style="color:var(--text);"></b> · Pay <b id="payAmtTxt">₹99</b> via UPI, then submit your 12-digit UTR to unlock download.
+      </p>
+
+      <div class="qrBox"><img id="qrImg" alt="UPI QR Code"></div>
+      <p style="font-size:12px;color:var(--muted);text-align:center;">UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
+
+      <a id="upiBtn" class="btn btn-upi">Pay ₹99 via GPay / PhonePe / Paytm</a>
+
+      <label for="utrInput">Enter UPI UTR / Reference Number after paying</label>
+      <input id="utrInput" type="text" maxlength="22" placeholder="e.g. 436123456789">
+      <button id="utrBtn" class="btn">Submit UTR & Verify Payment</button>
+      <a id="waBtn" class="btn-ghost hidden" target="_blank" rel="noopener">Send Screenshot on WhatsApp</a>
+
+      <div id="pendingBox" class="pendingNote hidden">
+        Payment submitted! Checking verification — download will unlock automatically once approved.
+      </div>
+    </div>
+
+    <!-- UNLOCKED DOWNLOAD CARD (only visible after server marks paid=true) -->
     <div id="doneCard" class="card hidden">
-      <strong>Your reel is ready!</strong>
+      <strong style="color:#42ffb2;">Payment Verified — Your HD Reel is Unlocked!</strong>
       <video id="vid" controls playsinline></video>
-      <a id="dlLink" class="btn" style="display:block;text-align:center;text-decoration:none;">Download MP4</a>
+      <a id="dlLink" class="btn">Download Full HD MP4</a>
       <button id="delBtn" class="btn-ghost">Delete My Data Now</button>
     </div>
 
-    <footer>Raw JSON is deleted right after parsing · Rendered MP4s auto-expire in 2 hours.</footer>
+    <footer>Raw JSON is deleted right after parsing · Full HD MP4 unlocks only after UPI payment verification.</footer>
   </div>
 
   <script>
@@ -171,8 +201,10 @@
     const errBox = document.getElementById('err');
     const statsCard = document.getElementById('statsCard');
     const progCard = document.getElementById('progCard');
+    const payCard = document.getElementById('payCard');
     const doneCard = document.getElementById('doneCard');
     const renderBtn = document.getElementById('renderBtn');
+    const utrBtn = document.getElementById('utrBtn');
     let currentJob = null, pollTimer = null;
 
     const STAGE_LABELS = {
@@ -195,7 +227,6 @@
     fileInput.onchange = () => { if (fileInput.files[0]) upload(fileInput.files[0]); };
 
     async function stripRawSignals(file) {
-      // Drop huge unused rawSignals/userLocationProfile in browser: 140 MB -> ~2-4 MB
       const text = await file.text();
       const obj = JSON.parse(text);
       const slim = {};
@@ -208,7 +239,8 @@
     async function upload(file) {
       clearErr();
       if (pollTimer) clearInterval(pollTimer);
-      statsCard.classList.add('hidden'); progCard.classList.add('hidden'); doneCard.classList.add('hidden');
+      statsCard.classList.add('hidden'); progCard.classList.add('hidden');
+      payCard.classList.add('hidden'); doneCard.classList.add('hidden');
       const strong = drop.querySelector('strong');
       try {
         let uploadFile = file;
@@ -230,17 +262,14 @@
         document.getElementById('sTrips').textContent = s.trips.toLocaleString();
         document.getElementById('sEarth').textContent = `${s.pct_earth}%`;
         document.getElementById('punch').value = s.default_punchline || '';
-        const chips = document.getElementById('cityChips');
-        chips.innerHTML = '';
+        const chips = document.getElementById('cityChips'); chips.innerHTML = '';
         (s.top_cities || []).forEach(c => {
-          const el = document.createElement('span');
-          el.className = 'chip';
-          el.textContent = `${c.name} (${c.visits})`;
-          chips.appendChild(el);
+          const el = document.createElement('span'); el.className = 'chip';
+          el.textContent = `${c.name} (${c.visits})`; chips.appendChild(el);
         });
         statsCard.classList.remove('hidden');
       } catch (e) {
-        showErr(e.message || 'Upload failed — try a smaller JSON or retry in 1 min.');
+        showErr(e.message || 'Upload failed — please retry.');
       } finally {
         strong.textContent = 'Drop Timeline.json here or tap to choose';
       }
@@ -248,23 +277,49 @@
 
     renderBtn.onclick = async () => {
       if (!currentJob) return;
-      clearErr();
-      renderBtn.disabled = true;
-      progCard.classList.remove('hidden'); doneCard.classList.add('hidden');
+      clearErr(); renderBtn.disabled = true;
+      progCard.classList.remove('hidden'); payCard.classList.add('hidden'); doneCard.classList.add('hidden');
       const fd = new FormData();
       fd.append('duration', document.getElementById('dur').value);
       fd.append('music', document.getElementById('music').value);
       fd.append('punchline', document.getElementById('punch').value);
-      fd.append('watermark', 'true');
       try {
         const res = await fetch(`/api/render/${currentJob}`, { method: 'POST', body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Could not start render');
-        pollTimer = setInterval(pollJob, 1500);
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(pollJob, 2000);
       } catch (e) {
         showErr(e.message); renderBtn.disabled = false;
       }
     };
+
+    function showPaywall(j) {
+      progCard.classList.add('hidden'); doneCard.classList.add('hidden'); payCard.classList.remove('hidden');
+      document.getElementById('priceBadge').textContent = `₹${j.price_inr}`;
+      document.getElementById('payAmtTxt').textContent = `₹${j.price_inr}`;
+      document.getElementById('jobIdTxt').textContent = j.id;
+      document.getElementById('upiIdTxt').textContent = j.upi_id;
+      document.getElementById('upiBtn').href = j.upi_uri;
+      document.getElementById('upiBtn').textContent = `Pay ₹${j.price_inr} via GPay / PhonePe / Paytm`;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(j.upi_uri)}`;
+      const qrImg = document.getElementById('qrImg');
+      if (qrImg.dataset.job !== j.id) { qrImg.src = qrUrl; qrImg.dataset.job = j.id; }
+      const pImg = document.getElementById('posterImg');
+      if (j.poster_url && pImg.dataset.job !== j.id) { pImg.src = j.poster_url; pImg.dataset.job = j.id; }
+      const wa = document.getElementById('waBtn');
+      if (j.whatsapp_url) { wa.href = j.whatsapp_url; wa.classList.remove('hidden'); }
+      const pending = document.getElementById('pendingBox');
+      if (j.payment_status === 'pending_verification') {
+        pending.classList.remove('hidden');
+        pending.textContent = 'Payment submitted! Waiting for verification — your MP4 will unlock automatically once approved.';
+      } else if (j.payment_status === 'rejected') {
+        pending.classList.remove('hidden');
+        pending.textContent = 'UTR could not be verified. Please double-check and re-submit your 12-digit UTR.';
+      } else {
+        pending.classList.add('hidden');
+      }
+    }
 
     async function pollJob() {
       if (!currentJob) return;
@@ -276,12 +331,17 @@
         document.getElementById('pctTxt').textContent = `${j.progress || 0}%`;
         document.getElementById('stageTxt').textContent = STAGE_LABELS[j.stage] || j.stage;
         if (j.status === 'done') {
-          clearInterval(pollTimer); renderBtn.disabled = false;
-          progCard.classList.add('hidden'); doneCard.classList.remove('hidden');
-          document.getElementById('vid').src = j.video_url;
-          const dl = document.getElementById('dlLink');
-          dl.href = j.video_url;
-          dl.textContent = `Download MP4 (${j.size_mb || '?'} MB)`;
+          renderBtn.disabled = false;
+          if (j.paid && j.video_url) {
+            clearInterval(pollTimer);
+            progCard.classList.add('hidden'); payCard.classList.add('hidden'); doneCard.classList.remove('hidden');
+            document.getElementById('vid').src = j.video_url;
+            const dl = document.getElementById('dlLink');
+            dl.href = j.video_url;
+            dl.textContent = `Download Full HD MP4 (${j.size_mb || '?'} MB)`;
+          } else {
+            showPaywall(j);
+          }
         } else if (j.status === 'error') {
           clearInterval(pollTimer); renderBtn.disabled = false;
           showErr(`Render error: ${j.error}`);
@@ -289,11 +349,32 @@
       } catch {}
     }
 
+    utrBtn.onclick = async () => {
+      if (!currentJob) return;
+      clearErr();
+      const utr = document.getElementById('utrInput').value.trim();
+      if (!utr) { showErr('Please enter your 12-digit UPI UTR / Ref number.'); return; }
+      utrBtn.disabled = true;
+      const fd = new FormData(); fd.append('utr', utr);
+      try {
+        const res = await fetch(`/api/jobs/${currentJob}/submit-payment`, { method: 'POST', body: fd });
+        const j = await res.json();
+        if (!res.ok) throw new Error(j.detail || 'Invalid UTR');
+        showPaywall(j);
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(pollJob, 3000);
+      } catch (e) {
+        showErr(e.message);
+      } finally {
+        utrBtn.disabled = false;
+      }
+    };
+
     document.getElementById('delBtn').onclick = async () => {
       if (!currentJob) return;
       await fetch(`/api/jobs/${currentJob}`, { method: 'DELETE' });
       currentJob = null;
-      doneCard.classList.add('hidden'); statsCard.classList.add('hidden');
+      doneCard.classList.add('hidden'); payCard.classList.add('hidden'); statsCard.classList.add('hidden');
     };
   </script>
 </body>

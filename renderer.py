@@ -1,3 +1,4 @@
+import gc
 import json
 import math
 import os
@@ -485,7 +486,11 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
     wa[:, :, 0] = np.clip(wa[:, :, 0] + gh * 140 + gc * 215, 0, 255)
     wa[:, :, 1] = np.clip(wa[:, :, 1] + gh * 115 + gc * 200, 0, 255)
     wa[:, :, 2] = np.clip(wa[:, :, 2] + gh * 58 + gc * 165, 0, 255)
-    w_web = Image.fromarray(wa.astype(np.uint8))
+    wa_u8 = wa.astype(np.uint8)
+    del gm, gd, gh, wa, w_img
+    gc.collect()
+    w_web = Image.fromarray(wa_u8)
+    del wa_u8
 
     hor = _horizon_overlay(386, 112)
     vig = _vignette()
@@ -669,14 +674,28 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
         frame.convert("RGB").save(os.path.join(frames_dir, f"f_{fi:04d}.jpg"), quality=88)
         if (fi - local_f) % 45 == 0:
             prog("rendering_tour", 42 + 44 * ((fi - local_f) / max(1, total_f - local_f)))
+            gc.collect()
 
-    # 4) Encode final H.264/AAC MP4 (low-RAM settings for free-tier containers)
+    # Encode final H.264/AAC MP4 (low-RAM settings for free-tier containers)
     prog("encoding", 88)
+    # Save a single low-res watermarked poster preview so unpaid users see proof without MP4 access
+    fin_frame = os.path.join(frames_dir, f"f_{total_f - 1:04d}.jpg")
+    poster_path = os.path.join(work_dir, "poster.jpg")
+    if os.path.exists(fin_frame):
+        pimg = Image.open(fin_frame).convert("RGB").resize((540, 960), Image.LANCZOS)
+        pdraw = ImageDraw.Draw(pimg, "RGBA")
+        pdraw.rectangle((0, 0, 540, 960), fill=(4, 8, 18, 85))
+        pdraw.rounded_rectangle((70, 435, 470, 525), radius=24, fill=(10, 18, 36, 225), outline=(34, 230, 255, 220), width=3)
+        pdraw.text((270, 466), "PREVIEW READY", font=_load_font(26, 900), fill=(34, 230, 255, 255), anchor="mm")
+        pdraw.text((270, 500), "Pay to unlock HD MP4", font=_load_font(18, 700), fill=(240, 246, 255, 255), anchor="mm")
+        pimg.save(poster_path, quality=80)
+    gc.collect()
+
     cmd = ["ffmpeg", "-y", "-v", "error", "-framerate", str(FPS),
            "-i", os.path.join(frames_dir, "f_%04d.jpg")]
     if wav_path and os.path.exists(wav_path):
         cmd += ["-i", wav_path, "-c:a", "aac", "-b:a", "192k", "-shortest"]
-    cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-threads", "2",
+    cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-threads", "1",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4]
     subprocess.run(cmd, check=True)
     prog("done", 100)
