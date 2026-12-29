@@ -442,11 +442,20 @@ def _draw_pill(fx, cx, cy, text, bg=(10, 16, 30, 232), fg=(0, 240, 255, 255), fo
     d0.text((cx, cy - 1), text, font=font, fill=fg, anchor="mm")
 
 
+class RenderCancelled(Exception):
+    pass
+
+
 def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: float = 45.0,
                 punchline: str = None, watermark: bool = True, work_dir: str = None,
-                on_progress=None):
+                on_progress=None, cancel_check=None):
     """Render full 1080x1920 vertical map reel MP4 from parsed Timeline dict."""
+    def check_cancel():
+        if cancel_check and cancel_check():
+            raise RenderCancelled("Render cancelled.")
+
     def prog(stage, pct):
+        check_cancel()
         if on_progress:
             on_progress(stage, int(max(0, min(100, pct))))
 
@@ -539,6 +548,7 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
                  _ll2px(la2, lo2, h_meta["z"], h_meta["x0"], h_meta["y0"])) for d, la1, lo1, la2, lo2 in h_edges]
         last = 0
         for fi in range(local_f):
+            check_cancel()
             u = fi / max(1, local_f - 1)
             cur = int(u * len(px_h))
             sparks = []
@@ -594,6 +604,7 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
 
     tour_n = max(1, finale_f - local_f)
     for fi in range(local_f, total_f):
+        check_cancel()
         is_fin = fi >= finale_f
         u_t = (fi - local_f) / tour_n
         if is_fin:
@@ -697,6 +708,19 @@ def render_reel(parsed: dict, out_mp4: str, wav_path: str = None, duration: floa
         cmd += ["-i", wav_path, "-c:a", "aac", "-b:a", "192k", "-shortest"]
     cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-threads", "1",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4]
-    subprocess.run(cmd, check=True)
+    check_cancel()
+    proc = subprocess.Popen(cmd)
+    while proc.poll() is None:
+        if cancel_check and cancel_check():
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3)
+            raise RenderCancelled("Render cancelled.")
+        time.sleep(0.25)
+    if proc.returncode != 0:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
     prog("done", 100)
     return out_mp4

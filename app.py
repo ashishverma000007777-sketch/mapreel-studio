@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from music import generate_track
-from renderer import parse_timeline, render_reel
+from renderer import RenderCancelled, parse_timeline, render_reel
 
 BASE = Path(__file__).parent
 JOBS_DIR = BASE / "jobs"
@@ -40,6 +40,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 RENDER_POOL = ThreadPoolExecutor(max_workers=int(os.getenv("RENDER_WORKERS", "1")))
 JOBS: dict[str, dict] = {}
+CANCELLED_JOBS: set[str] = set()
 LOCK = threading.Lock()
 
 
@@ -130,17 +131,33 @@ def _cleanup_old_jobs():
         stale = [jid for jid, j in JOBS.items() if now - j.get("created_at", now) > JOB_TTL_SECONDS]
         for jid in stale:
             JOBS.pop(jid, None)
+            CANCELLED_JOBS.discard(jid)
             shutil.rmtree(JOBS_DIR / jid, ignore_errors=True)
             changed = True
         if changed:
             _save_index()
 
 
+def _is_cancelled(job_id: str) -> bool:
+    with LOCK:
+        job = JOBS.get(job_id)
+        return (
+            job_id in CANCELLED_JOBS
+            or job is None
+            or job.get("status") == "cancelled"
+            or job.get("payment_status") == "rejected"
+        )
+
+
 def _update_job(job_id: str, **kw):
     with LOCK:
-        if job_id in JOBS:
-            JOBS[job_id].update(kw)
-            _save_index()
+        job = JOBS.get(job_id)
+        if not job:
+            return
+        if job_id in CANCELLED_JOBS or job.get("status") == "cancelled":
+            return
+        job.update(kw)
+        _save_index()
 
 
 def _run_render_job(job_id: str, parsed_path: Path, duration: float, music: str,
@@ -149,6 +166,8 @@ def _run_render_job(job_id: str, parsed_path: Path, duration: float, music: str,
     out_mp4 = work_dir / "reel.mp4"
     wav_path = work_dir / "track.wav"
     try:
+        if _is_cancelled(job_id):
+            raise RenderCancelled()
         _update_job(job_id, status="running", stage="loading_data", progress=2)
         parsed = json.loads(parsed_path.read_text(encoding="utf-8"))
         parsed_path.unlink(missing_ok=True)
@@ -156,10 +175,14 @@ def _run_render_job(job_id: str, parsed_path: Path, duration: float, music: str,
 
         wav = None
         if music in ("punjabi_fast", "cinematic"):
+            if _is_cancelled(job_id):
+                raise RenderCancelled()
             _update_job(job_id, stage="generating_audio", progress=3)
             wav = generate_track(str(wav_path), duration=duration, style=music)
             gc.collect()
 
+        if _is_cancelled(job_id):
+            raise RenderCancelled()
         # Always render clean HD master; server withholds /video until paid=True
         render_reel(
             parsed=parsed,
@@ -170,17 +193,27 @@ def _run_render_job(job_id: str, parsed_path: Path, duration: float, music: str,
             watermark=False,
             work_dir=str(work_dir),
             on_progress=lambda st, pct: _update_job(job_id, stage=st, progress=pct),
+            cancel_check=lambda: _is_cancelled(job_id),
         )
         del parsed
+        if _is_cancelled(job_id):
+            raise RenderCancelled()
         shutil.rmtree(work_dir / "frames", ignore_errors=True)
         wav_path.unlink(missing_ok=True)
         gc.collect()
 
         size_mb = round(out_mp4.stat().st_size / (1024 * 1024), 1)
         _update_job(job_id, status="done", stage="done", progress=100, size_mb=size_mb)
+    except RenderCancelled:
+        parsed_path.unlink(missing_ok=True)
+        shutil.rmtree(work_dir / "frames", ignore_errors=True)
+        wav_path.unlink(missing_ok=True)
+        out_mp4.unlink(missing_ok=True)
+        gc.collect()
     except Exception as e:
         gc.collect()
-        _update_job(job_id, status="error", stage="error", error=str(e)[:300])
+        if not _is_cancelled(job_id):
+            _update_job(job_id, status="error", stage="error", error=str(e)[:300])
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -334,6 +367,7 @@ def download_video(job_id: str):
 @app.delete("/api/jobs/{job_id}")
 def delete_job(job_id: str):
     with LOCK:
+        CANCELLED_JOBS.add(job_id)
         JOBS.pop(job_id, None)
         _save_index()
     shutil.rmtree(JOBS_DIR / job_id, ignore_errors=True)
@@ -363,8 +397,17 @@ def admin_reject(job_id: str, key: str = Query(...)):
             raise HTTPException(404, "Job not found.")
         job["paid"] = False
         job["payment_status"] = "rejected"
+        cancelled = job.get("status") in ("queued", "running")
+        if cancelled:
+            CANCELLED_JOBS.add(job_id)
+            job["status"] = "cancelled"
+            job["stage"] = "cancelled"
+            job["error"] = "Rejected by admin."
+        new_status = job["status"]
         _save_index()
-    return {"ok": True, "job_id": job_id, "paid": False}
+    if cancelled:
+        (JOBS_DIR / job_id / "parsed.json").unlink(missing_ok=True)
+    return {"ok": True, "job_id": job_id, "paid": False, "status": new_status}
 
 
 @app.get("/admin", response_class=HTMLResponse)

@@ -342,9 +342,9 @@
           } else {
             showPaywall(j);
           }
-        } else if (j.status === 'error') {
+        } else if (j.status === 'error' || j.status === 'cancelled') {
           clearInterval(pollTimer); renderBtn.disabled = false;
-          showErr(`Render error: ${j.error}`);
+          showErr(j.status === 'cancelled' ? (j.error || 'Render cancelled.') : `Render error: ${j.error}`);
         }
       } catch {}
     }
