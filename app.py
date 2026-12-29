@@ -27,7 +27,13 @@ JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", str(24 * 3600)))
 UPI_ID = os.getenv("UPI_ID", "ankushv00-7@oksbi").strip()
 PAY_NAME = os.getenv("PAY_NAME", "Ankush Verma").strip()
 PRICE_INR = int(os.getenv("PRICE_INR", "99"))
-WHATSAPP_NUMBER = re.sub(r"\D", "", os.getenv("WHATSAPP_NUMBER", ""))
+WHATSAPP_NUMBER = re.sub(r"\D", "", os.getenv("WHATSAPP_NUMBER", "7009765032"))
+if len(WHATSAPP_NUMBER) == 10:
+    WHATSAPP_NUMBER = "91" + WHATSAPP_NUMBER
+TUTORIAL_VIDEO_URL = os.getenv(
+    "TUTORIAL_VIDEO_URL",
+    "https://www.youtube.com/results?search_query=how+to+export+google+maps+timeline+data+json+android+iphone",
+).strip()
 ADMIN_KEY = os.getenv("ADMIN_KEY", "").strip()
 UNLOCK_SECRET = os.getenv("UNLOCK_SECRET", "").strip() or ADMIN_KEY or "mapreel-dev-secret"
 
@@ -143,10 +149,11 @@ def _cleanup_old_jobs():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return HTMLResponse(
-        (BASE / "static" / "index.html").read_text(encoding="utf-8"),
-        headers={"Cache-Control": "no-store"},
-    )
+    page = (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    wa_help = f"https://wa.me/{WHATSAPP_NUMBER}?text=" + urllib.parse.quote("Hi, I need help with MapReel Studio.")
+    page = page.replace("__TUTORIAL_VIDEO_URL__", html.escape(TUTORIAL_VIDEO_URL, quote=True))
+    page = page.replace("__WHATSAPP_HELP_URL__", html.escape(wa_help, quote=True))
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/assets/countries-50m.json")
