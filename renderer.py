@@ -27,10 +27,18 @@ def hav_km(a, b):
 
 def parse_latlng(val):
     if isinstance(val, str):
-        parts = val.replace("°", "").split(",")
+        s = val.strip()
+        if s.lower().startswith("geo:"):
+            s = s[4:]
+        parts = s.split(";", 1)[0].replace("°", "").split(",")
         if len(parts) == 2:
-            return float(parts[0].strip()), float(parts[1].strip())
+            try:
+                return float(parts[0].strip()), float(parts[1].strip())
+            except ValueError:
+                return None
     elif isinstance(val, dict):
+        if isinstance(val.get("latLng"), str):
+            return parse_latlng(val["latLng"])
         if "latitudeE7" in val and "longitudeE7" in val:
             return val["latitudeE7"] / 1e7, val["longitudeE7"] / 1e7
         if "lat" in val and "lng" in val:
@@ -62,7 +70,7 @@ def reverse_city(lat, lon, sess):
 
 
 def parse_timeline(json_path: str, geocode: bool = True):
-    """Parse Google Timeline JSON (new semanticSegments or legacy timelineObjects)."""
+    """Parse Google Timeline JSON (Android semanticSegments, iOS array, or legacy timelineObjects)."""
     with open(json_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
@@ -77,15 +85,19 @@ def parse_timeline(json_path: str, geocode: bool = True):
     paths_all = []
     dates = []
 
-    if "semanticSegments" in data:
-        for s in data["semanticSegments"]:
+    segs = data if isinstance(data, list) else (data.get("semanticSegments") if isinstance(data, dict) else None)
+
+    if isinstance(segs, list):
+        for s in segs:
+            if not isinstance(s, dict):
+                continue
             st = s.get("startTime", "")
             day = st[:10] if len(st) >= 10 else ""
             if day:
                 dates.append(day)
             if "visit" in s:
                 try:
-                    ll = parse_latlng(s["visit"]["topCandidate"]["placeLocation"]["latLng"])
+                    ll = parse_latlng(s["visit"]["topCandidate"]["placeLocation"])
                     if valid_coord(ll):
                         visits.append(ll)
                 except Exception:
@@ -94,8 +106,8 @@ def parse_timeline(json_path: str, geocode: bool = True):
                 a = s["activity"]
                 tp = str(a.get("topCandidate", {}).get("type", "")).upper()
                 dm = float(a.get("distanceMeters", 0) or 0)
-                c1 = parse_latlng(a.get("start", {}).get("latLng"))
-                c2 = parse_latlng(a.get("end", {}).get("latLng"))
+                c1 = parse_latlng(a.get("start"))
+                c2 = parse_latlng(a.get("end"))
                 if not valid_coord(c1) or not valid_coord(c2) or dm / 1000.0 > 18000:
                     glitches += 1
                     continue
@@ -119,7 +131,7 @@ def parse_timeline(json_path: str, geocode: bool = True):
                         pts.append((round(ll[0], 5), round(ll[1], 5)))
                 if len(pts) >= 2:
                     paths_all.append((day, pts))
-    elif "timelineObjects" in data:
+    elif isinstance(data, dict) and "timelineObjects" in data:
         for obj in data["timelineObjects"]:
             if "placeVisit" in obj:
                 loc = obj["placeVisit"].get("location", {})

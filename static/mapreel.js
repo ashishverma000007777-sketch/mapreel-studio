@@ -57,12 +57,13 @@
 
   function parseLatLng(val) {
     if (typeof val === 'string') {
-      const parts = val.replace(/°/g, '').split(',');
+      const parts = val.trim().replace(/^geo:/i, '').split(';')[0].replace(/°/g, '').split(',');
       if (parts.length === 2) {
         const la = parseFloat(parts[0].trim()), lo = parseFloat(parts[1].trim());
         if (Number.isFinite(la) && Number.isFinite(lo)) return [la, lo];
       }
     } else if (val && typeof val === 'object') {
+      if (typeof val.latLng === 'string') return parseLatLng(val.latLng);
       if ('latitudeE7' in val && 'longitudeE7' in val) {
         return [val.latitudeE7 / 1e7, val.longitudeE7 / 1e7];
       }
@@ -144,21 +145,26 @@
       if (!dateMax || d > dateMax) dateMax = d;
     };
 
-    if (Array.isArray(data.semanticSegments)) {
-      for (const s of data.semanticSegments) {
+    const segs = Array.isArray(data)
+      ? data
+      : (data && Array.isArray(data.semanticSegments) ? data.semanticSegments : null);
+
+    if (segs) {
+      for (const s of segs) {
+        if (!s || typeof s !== 'object') continue;
         const day = typeof s.startTime === 'string' && s.startTime.length >= 10 ? s.startTime.slice(0, 10) : '';
         trackDate(day);
         if (s.visit) {
           try {
-            const ll = parseLatLng(s.visit.topCandidate.placeLocation.latLng);
+            const ll = parseLatLng(s.visit.topCandidate.placeLocation);
             if (validCoord(ll)) visitEvents.push({ lat: ll[0], lon: ll[1], day });
           } catch (_) {}
         } else if (s.activity) {
           const a = s.activity;
           const tp = String((a.topCandidate && a.topCandidate.type) || '').toUpperCase();
           const dm = Number(a.distanceMeters || 0);
-          const c1 = parseLatLng(a.start && a.start.latLng);
-          const c2 = parseLatLng(a.end && a.end.latLng);
+          const c1 = parseLatLng(a.start);
+          const c2 = parseLatLng(a.end);
           if (!validCoord(c1) || !validCoord(c2) || dm / 1000 > 18000) {
             glitches++;
             continue;
@@ -181,7 +187,7 @@
           if (pts.length >= 2) pathsAll.push([day, pts]);
         }
       }
-    } else if (Array.isArray(data.timelineObjects)) {
+    } else if (data && Array.isArray(data.timelineObjects)) {
       for (const obj of data.timelineObjects) {
         if (obj.placeVisit) {
           const ll = parseLatLng(obj.placeVisit.location);
