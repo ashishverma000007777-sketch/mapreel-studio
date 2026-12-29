@@ -1,44 +1,52 @@
-/* WhatsApp Wrapped — 100% browser-local .txt parser + viral 30s Canvas reel engine */
+/* WhatsApp Wrapped v2 — 100% browser-local parser + Emerald Chat-UI 8-scene viral reel engine */
 (function (global) {
   'use strict';
 
   const W = 1080, H = 1920, FPS = 30;
   const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-  const FONT_SANS = '"Roboto Condensed", "Arial Narrow", Impact, system-ui, -apple-system, sans-serif';
-  const FONT_SERIF = 'Georgia, "Times New Roman", serif';
-  const FONT_MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+  const DOWS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const DOW_ORD = [1, 2, 3, 4, 5, 6, 0]; // MON..SUN
 
-  // Palette worlds (Spotify Wrapped x Swiss Editorial)
-  const C = {
-    obsidian: '#0a0a0c',
-    pitch: '#060609',
-    ink: '#101012',
-    cream: '#f5f0e6',
-    paper: '#f3ecde',
-    acid: '#c8ff00',
-    flame: '#ff3b1f',
-    cobalt: '#0f3dff',
-    gold: '#ffd84d',
-    magenta: '#ff2e88',
-    cyan: '#22f2e2',
-    night: '#080c1c',
-    wa: '#25d366',
+  const F_SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
+  const F_DISP = '"Roboto Condensed", "Arial Narrow", system-ui, -apple-system, Roboto, sans-serif';
+  const F_SERIF = 'Georgia, "Times New Roman", serif';
+  const F_MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+  // Unique WhatsApp Midnight Emerald x Ivory x Mint x Coral x Gold palette
+  const P = {
+    bgDark: '#041410',
+    bgMid: '#07221B',
+    card: '#0D2E25',
+    cardAlt: '#113A2F',
+    bubbleIn: '#183C32',
+    bubbleOut: '#005C4B',
+    mint: '#25D366',
+    teal: '#00E5B8',
+    ivory: '#FAF6EE',
+    muted: '#9BC0B3',
+    gold: '#FFCF54',
+    coral: '#FF6B4A',
+    rose: '#FF5C8A',
+    blueTick: '#53BDEB',
+    lav: '#BBA6FF',
+    ink: '#071612',
   };
 
   const STOP_WORDS = new Set([
     'the', 'and', 'for', 'you', 'that', 'this', 'with', 'have', 'not', 'but', 'from', 'are', 'was',
     'were', 'your', 'just', 'what', 'when', 'will', 'can', 'all', 'about', 'out', 'one', 'get', 'got',
     'like', 'now', 'too', 'its', 'how', 'she', 'him', 'his', 'her', 'our', 'they', 'them', 'then',
-    'than', 'there', 'here', 'been', 'also', 'did', 'does', 'had', 'has', 'don', 'dont', 'ain', 'its',
+    'than', 'there', 'here', 'been', 'also', 'did', 'does', 'had', 'has', 'don', 'dont', 'ain',
     'http', 'https', 'www', 'com', 'media', 'omitted', 'null', 'deleted', 'message', 'edited', 'call',
     'voice', 'video', 'image', 'audio', 'sticker', 'gif', 'hai', 'hain', 'hoon', 'hun', 'tha', 'thi',
-    'the', 'kya', 'kyu', 'kyun', 'kaise', 'nahi', 'nhi', 'nahin', 'haan', 'han', 'bhi', 'aur', 'par',
+    'kya', 'kyu', 'kyun', 'kaise', 'nahi', 'nhi', 'nahin', 'haan', 'han', 'bhi', 'aur', 'par',
     'phir', 'fir', 'abhi', 'mein', 'mai', 'main', 'mera', 'meri', 'mere', 'tera', 'teri', 'tere', 'tum',
     'aap', 'kar', 'karo', 'karke', 'raha', 'rahi', 'rahe', 'gaya', 'gayi', 'gaye', 'ho', 'hua', 'hue',
     'toh', 'woh', 'yeh', 'ye', 'wo', 'koi', 'kuch', 'sab', 'bahut', 'bht', 'bohot', 'liye', 'wala',
     'wali', 'wale', 'se', 'ko', 'ka', 'ki', 'ke', 'ne', 'pe', 'hi', 'na', 'ya', 'ek', 'do', 'mat',
     'ab', 'kab', 'jab', 'tab', 'tak', 'baad', 'pehle', 'sath', 'saath', 'mujhe', 'tujhe', 'hume',
-    'unhe', 'usko', 'isko', 'kisi', 'de', 'le', 'ja', 'aa', 'di', 'li', 'ki', 'thi', 'tha', 'ho',
+    'unhe', 'usko', 'isko', 'kisi', 'de', 'le', 'ja', 'aa', 'di', 'li', 'thi', 'tha', 'ok', 'okay',
+    'okk', 'hmm', 'hmmm', 'yeah', 'yep', 'yes', 'nope', 'bro', 'arey', 'arre', 'acha', 'accha',
   ]);
 
   const SYSTEM_PATTERNS = [
@@ -50,21 +58,23 @@
     /turned on disappearing messages/i,
     /turned off disappearing messages/i,
     /pinned a message/i,
-    /you deleted this message/i,
-    /this message was deleted/i,
     /added .+$/i,
     /\bleft$/i,
     /\bremoved .+$/i,
     /missed (voice|video) call/i,
     /security code changed/i,
+    /waiting for this message/i,
+    /this chat is now/i,
   ];
+
+  const EMOJI_RE = /(?:\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/gu;
 
   function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
   function lerp(a, b, u) { return a + (b - a) * u; }
   function eOutExpo(u) { u = clamp01(u); return u >= 1 ? 1 : 1 - Math.pow(2, -10 * u); }
   function eOutCubic(u) { u = clamp01(u); return 1 - Math.pow(1 - u, 3); }
   function eIOQuint(u) { u = clamp01(u); return u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2; }
-  function eOutBack(u, s = 1.7) { u = clamp01(u); return 1 + (s + 1) * Math.pow(u - 1, 3) + s * Math.pow(u - 1, 2); }
+  function eOutBack(u, s = 1.6) { u = clamp01(u); return 1 + (s + 1) * Math.pow(u - 1, 3) + s * Math.pow(u - 1, 2); }
 
   async function hashText(text) {
     try {
@@ -88,7 +98,7 @@
     return String(s || '').replace(/[\u200e\u200f\u202a-\u202e\ufeff]/g, '').replace(/\u202f/g, ' ').trim();
   }
 
-  function shortName(s, max = 14) {
+  function shortName(s, max = 12) {
     const clean = String(s || 'Friend').replace(/^~\s*/, '').trim();
     const first = clean.split(/\s+/)[0] || clean;
     return first.length > max ? first.slice(0, max - 1) + '.' : first;
@@ -97,11 +107,10 @@
   function parseDateParts(dateStr, timeStr, dmy) {
     const dm = dateStr.match(/^(\d{1,4})[\/.\-](\d{1,2})[\/.\-](\d{1,4})$/);
     if (!dm) return null;
-    let a = parseInt(dm[1], 10), b = parseInt(dm[2], 10), c = parseInt(dm[3], 10);
+    const a = parseInt(dm[1], 10), b = parseInt(dm[2], 10), c = parseInt(dm[3], 10);
     let y, m, d;
-    if (a > 1000) {
-      y = a; m = b; d = c;
-    } else {
+    if (a > 1000) { y = a; m = b; d = c; }
+    else {
       y = c < 100 ? (c >= 70 ? 1900 + c : 2000 + c) : c;
       if (dmy) { d = a; m = b; } else { m = a; d = b; }
     }
@@ -116,7 +125,7 @@
     if (ap === 'am' && hh === 12) hh = 0;
     if (hh > 23 || mm > 59) return null;
     const dt = new Date(y, m - 1, d, hh, mm, ss);
-    return { dt, ts: dt.getTime(), y, m, d, hh };
+    return { dt, ts: dt.getTime(), y, m, d, hh, dow: dt.getDay() };
   }
 
   function detectDMY(lines) {
@@ -130,11 +139,17 @@
       if (a > 12) firstGt12++;
       if (b > 12) secondGt12++;
     }
-    if (secondGt12 > firstGt12) return false;
-    return true; // Default DD/MM (India & global standard)
+    return secondGt12 <= firstGt12;
   }
 
   function fmtHour(h) {
+    if (h === 0) return '12 AM';
+    if (h < 12) return `${h} AM`;
+    if (h === 12) return '12 PM';
+    return `${h - 12} PM`;
+  }
+
+  function fmtHourLong(h) {
     if (h === 0) return '12:00 AM';
     if (h < 12) return `${h}:00 AM`;
     if (h === 12) return '12:00 PM';
@@ -145,23 +160,26 @@
     if (!iso || iso.length < 10) return '';
     const m = parseInt(iso.slice(5, 7), 10);
     const d = parseInt(iso.slice(8, 10), 10);
-    if (!m || !d) return '';
-    return `${MONTHS[m - 1]} ${String(d).padStart(2, '0')}`;
+    return (m && d) ? `${MONTHS[m - 1]} ${d}` : '';
   }
 
   function fmtReply(min) {
     if (!Number.isFinite(min) || min <= 0) return '—';
-    if (min < 1) return '<1 min';
-    if (min < 60) return `${Math.round(min)} min`;
-    const hrs = Math.round((min / 60) * 10) / 10;
-    return `${hrs} hr`;
+    if (min < 1) return '<1m';
+    if (min < 60) return `${Math.round(min)}m`;
+    const hrs = min / 60;
+    return hrs < 24 ? `${Math.round(hrs * 10) / 10}h` : `${Math.round(hrs / 24)}d`;
+  }
+
+  function fmtGap(days) {
+    if (days < 1) return `${Math.max(1, Math.round(days * 24))} hrs`;
+    return `${Math.round(days)} day${Math.round(days) === 1 ? '' : 's'}`;
   }
 
   function parseWhatsAppText(rawText, fileName) {
     const lines = rawText.split(/\r?\n/);
     const dmy = detectDMY(lines);
 
-    // Match Android ("12/29/26, 1:15 PM - Name: msg") and iOS ("[29/12/26, 1:15:30 PM] Name: msg")
     const reAndroid = /^(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)\s*[-–]\s*([^:]+?):\s(.*)$/i;
     const reIOS = /^\[(\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?m\.?)?)\]\s*([^:]+?):\s(.*)$/i;
 
@@ -171,18 +189,14 @@
       if (!ln) continue;
       const m = ln.match(reIOS) || ln.match(reAndroid);
       if (m) {
-        const tStr = m[2].replace(/\./g, '').trim();
-        const dp = parseDateParts(m[1], tStr, dmy);
+        const dp = parseDateParts(m[1], m[2].replace(/\./g, '').trim(), dmy);
         if (!dp) continue;
         const sender = cleanText(m[3]);
         const text = cleanText(m[4]);
         if (!sender || SYSTEM_PATTERNS.some(rx => rx.test(text))) continue;
         msgs.push({ ...dp, sender, text, day: `${dp.y}-${String(dp.m).padStart(2, '0')}-${String(dp.d).padStart(2, '0')}` });
       } else if (msgs.length > 0 && !/^\[?\d{1,4}[\/.\-]\d{1,2}[\/.\-]\d{1,4}/.test(ln)) {
-        // Multi-line continuation
-        if (msgs[msgs.length - 1].text.length < 600) {
-          msgs[msgs.length - 1].text += ' ' + ln;
-        }
+        if (msgs[msgs.length - 1].text.length < 600) msgs[msgs.length - 1].text += ' ' + ln;
       }
     }
 
@@ -190,7 +204,7 @@
       throw new Error('Could not find enough messages. Export chat as "Without Media" (.txt) from WhatsApp.');
     }
 
-    // Prefer the latest year if it has >= 25 messages; otherwise use full chat
+    msgs.sort((a, b) => a.ts - b.ts);
     const yrCounts = {};
     for (const msg of msgs) yrCounts[msg.y] = (yrCounts[msg.y] || 0) + 1;
     const years = Object.keys(yrCounts).map(Number).sort((a, b) => b - a);
@@ -198,61 +212,105 @@
     const scoped = yrCounts[targetYear] >= 25 ? msgs.filter(m => m.y === targetYear) : msgs;
     const yearLabel = (yrCounts[targetYear] >= 25 || years.length === 1) ? String(targetYear) : 'ALL TIME';
 
-    const senderCounts = {};
+    const senderStats = {};
+    const ensure = s => {
+      if (!senderStats[s]) {
+        senderStats[s] = { count: 0, words: 0, first: 0, replies: [], doubleTexts: 0, dryCount: 0, questions: 0, laughs: 0, media: 0, longMsgs: 0 };
+      }
+      return senderStats[s];
+    };
+
     const hourly = new Array(24).fill(0);
     const monthly = new Array(12).fill(0);
+    const dowCounts = new Array(7).fill(0);
+    const heat = Array.from({ length: 7 }, () => new Array(24).fill(0));
     const dayCounts = {};
     const wordCounts = {};
-    const firstTexts = {};
-    const replySamples = {};
-    let totalWords = 0, mediaCount = 0, deletedCount = 0;
-    let sorryCount = 0, laughCount = 0, goodNightCount = 0, okCount = 0, loveCount = 0;
+    const emojiCounts = {};
+    const shortPhraseCounts = {};
+
+    let totalWords = 0, mediaCount = 0, deletedCount = 0, linkCount = 0, questionCount = 0;
+    let sorryCount = 0, laughCount = 0, loveCount = 0, gnCount = 0, okCount = 0, nightCount = 0, weekendCount = 0;
+    let longestGapDays = 0, longestGapFrom = '', longestGapTo = '';
+    let maxRun = 1, curRun = 1, curRunSender = '';
 
     let prev = null;
     for (const msg of scoped) {
-      senderCounts[msg.sender] = (senderCounts[msg.sender] || 0) + 1;
+      const ss = ensure(msg.sender);
+      ss.count++;
       hourly[msg.hh]++;
       monthly[msg.m - 1]++;
+      dowCounts[msg.dow]++;
+      heat[msg.dow][msg.hh]++;
       dayCounts[msg.day] = (dayCounts[msg.day] || 0) + 1;
+      if (msg.hh >= 23 || msg.hh <= 4) nightCount++;
+      if (msg.dow === 0 || msg.dow === 6) weekendCount++;
+
+      // Double/triple-text streak tracking
+      if (prev && msg.sender === prev.sender && (msg.ts - prev.ts) / 60000 < 30) {
+        curRun++;
+        if (curRun === 3) ss.doubleTexts++;
+        if (curRun > maxRun) { maxRun = curRun; curRunSender = msg.sender; }
+      } else {
+        curRun = 1;
+      }
+
+      // Silence / ghosting & reply latency
+      if (prev) {
+        const gapMin = (msg.ts - prev.ts) / 60000;
+        const gapDays = gapMin / 1440;
+        if (gapDays > longestGapDays && msg.y === prev.y) {
+          longestGapDays = gapDays;
+          longestGapFrom = prev.day;
+          longestGapTo = msg.day;
+        }
+        if (gapMin >= 360) ss.first++;
+        else if (gapMin >= 0 && gapMin <= 360 && msg.sender !== prev.sender) {
+          if (ss.replies.length < 4000) ss.replies.push(gapMin);
+        }
+      } else {
+        ss.first++;
+      }
 
       const low = msg.text.toLowerCase();
       if (/^<media omitted>|(image|video|audio|sticker|gif|document) omitted/.test(low)) {
-        mediaCount++;
+        mediaCount++; ss.media++;
       } else if (/this message was deleted|you deleted this message/.test(low)) {
         deletedCount++;
       } else {
+        if (/https?:\/\//.test(low)) linkCount++;
+        if (msg.text.includes('?')) { questionCount++; ss.questions++; }
         if (/\bsorry\b|\bsry\b|\bmaaf\b/.test(low)) sorryCount++;
-        if (/\bhaha|\blol\b|\blmao|\brofl|\bhehe|😂|🤣/.test(low)) laughCount++;
-        if (/\bgood\s*night|\bgn\b|\bsoja\b|\bsone\b/.test(low)) goodNightCount++;
-        if (/\b(ok|okay|okk|hmm|hmmm)\b/.test(low)) okCount++;
-        if (/\blove\b|\bmiss\b|❤️|❤|💕|😍|🥰/.test(low)) loveCount++;
+        if (/\bhaha|\blol\b|\blmao|\brofl|\bhehe|😂|🤣/.test(low)) { laughCount++; ss.laughs++; }
+        if (/\bgood\s*night|\bgn\b|\bsoja|\bsone\b/.test(low)) gnCount++;
+        if (/^\s*(ok|okay|okk|hmm|hmmm|k|kk)\s*[.!]*\s*$/.test(low)) okCount++;
+        if (/\blove\b|\bmiss\b|\bproud\b|\bthank|\bcute\b|❤️|❤|💕|🥰|😘|😍/.test(low)) loveCount++;
 
-        const words = low.replace(/https?:\/\/\S+/g, '').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/);
+        // Emojis
+        const ems = msg.text.match(EMOJI_RE);
+        if (ems) {
+          for (const e of ems) emojiCounts[e] = (emojiCounts[e] || 0) + 1;
+        }
+
+        // Words & short repeated phrases
+        const cleaned = low.replace(/https?:\/\/\S+/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        const words = cleaned ? cleaned.split(' ') : [];
+        totalWords += words.length;
+        ss.words += words.length;
+        if (words.length <= 2 && words.length >= 1) ss.dryCount++;
+        if (words.length >= 15) ss.longMsgs++;
         for (const w of words) {
-          if (!w) continue;
-          totalWords++;
           if (w.length >= 3 && !STOP_WORDS.has(w) && !/^\d+$/.test(w)) {
             wordCounts[w] = (wordCounts[w] || 0) + 1;
           }
         }
-      }
-
-      if (prev) {
-        const gapMin = (msg.ts - prev.ts) / 60000;
-        if (gapMin >= 360) {
-          firstTexts[msg.sender] = (firstTexts[msg.sender] || 0) + 1;
-        } else if (gapMin >= 0 && gapMin <= 360 && msg.sender !== prev.sender) {
-          if (!replySamples[msg.sender]) replySamples[msg.sender] = [];
-          if (replySamples[msg.sender].length < 4000) replySamples[msg.sender].push(gapMin);
+        if (words.length >= 2 && words.length <= 5 && cleaned.length >= 6 && cleaned.length <= 28) {
+          shortPhraseCounts[cleaned] = (shortPhraseCounts[cleaned] || 0) + 1;
         }
-      } else {
-        firstTexts[msg.sender] = (firstTexts[msg.sender] || 0) + 1;
       }
       prev = msg;
     }
 
-    const sortedSenders = Object.entries(senderCounts).sort((a, b) => b[1] - a[1]);
-    const isGroup = sortedSenders.length > 2;
     const medianOf = arr => {
       if (!arr || !arr.length) return 0;
       const s = arr.slice().sort((a, b) => a - b);
@@ -260,73 +318,112 @@
       return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
     };
 
-    const topSenders = sortedSenders.slice(0, 4).map(([name, count]) => ({
-      name: shortName(name, 13),
+    const sortedSenders = Object.entries(senderStats).sort((a, b) => b[1].count - a[1].count);
+    const isGroup = sortedSenders.length > 2;
+    const totalMsgs = scoped.length;
+    const topSenders = sortedSenders.slice(0, 4).map(([name, d]) => ({
+      name: shortName(name, 12),
       fullName: name,
-      count,
-      pct: Math.round((count / scoped.length) * 100),
-      firstCount: firstTexts[name] || 0,
-      replyMin: medianOf(replySamples[name]),
+      count: d.count,
+      pct: Math.round((d.count / totalMsgs) * 100),
+      avgWords: d.count > 0 ? Math.round((d.words / d.count) * 10) / 10 : 0,
+      firstCount: d.first,
+      replyMin: medianOf(d.replies),
+      doubleTexts: d.doubleTexts,
+      dryPct: d.count > 0 ? Math.round((d.dryCount / d.count) * 100) : 0,
+      questions: d.questions,
+      laughs: d.laughs,
+      longMsgs: d.longMsgs,
     }));
 
-    // Longest streak of consecutive active days
+    const firstTotal = Math.max(1, topSenders.reduce((acc, s) => acc + s.firstCount, 0));
+    topSenders.forEach(s => { s.firstPct = Math.round((s.firstCount / firstTotal) * 100); });
+
+    // Streaks
     const daysSorted = Object.keys(dayCounts).sort();
     let bestStreak = 1, curStreak = 1;
     for (let i = 1; i < daysSorted.length; i++) {
       const diff = (new Date(daysSorted[i]) - new Date(daysSorted[i - 1])) / 86400000;
-      if (diff >= 0.9 && diff <= 1.1) {
-        curStreak++;
-        if (curStreak > bestStreak) bestStreak = curStreak;
-      } else {
-        curStreak = 1;
-      }
+      if (diff >= 0.9 && diff <= 1.1) { curStreak++; if (curStreak > bestStreak) bestStreak = curStreak; }
+      else curStreak = 1;
     }
 
-    // Peak day & hour
-    const peakDayEntry = Object.entries(dayCounts).sort((a, b) => b[1] - a[1])[0] || ['', 0];
-    let peakHour = 0;
-    for (let h = 1; h < 24; h++) if (hourly[h] > hourly[peakHour]) peakHour = h;
-    let peakMonthIdx = 0;
-    for (let m = 1; m < 12; m++) if (monthly[m] > monthly[peakMonthIdx]) peakMonthIdx = m;
+    const peakDay = Object.entries(dayCounts).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+    let peakHour = 0; for (let h = 1; h < 24; h++) if (hourly[h] > hourly[peakHour]) peakHour = h;
+    let peakDow = 0; for (let d = 1; d < 7; d++) if (dowCounts[d] > dowCounts[peakDow]) peakDow = d;
+    let peakMo = 0; for (let m = 1; m < 12; m++) if (monthly[m] > monthly[peakMo]) peakMo = m;
 
-    const topWords = Object.entries(wordCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w, c]) => ({ word: w.toUpperCase(), count: c }));
+    const topWords = Object.entries(wordCounts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([word, count]) => ({ word: word.toUpperCase(), count }));
+    const topEmojis = Object.entries(emojiCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([emoji, count]) => ({ emoji, count }));
+    const topPhrases = Object.entries(shortPhraseCounts).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([phrase, count]) => ({ phrase, count }));
 
-    // Viral Archetype badge
+    // Funny real-world comparison for total words
+    const readMin = Math.max(1, Math.round(totalWords / 210));
+    const novelPct = Math.max(1, Math.round((totalWords / 77000) * 100)); // vs Harry Potter #1 (77k words)
+
+    // Dynamic mood scores (%)
+    const moodTotal = Math.max(1, laughCount + loveCount + sorryCount + questionCount);
+    const moods = [
+      { label: 'COMEDY & LAUGHS', count: laughCount, pct: Math.round((laughCount / moodTotal) * 100), col: P.gold },
+      { label: 'SOFT & AFFECTION', count: loveCount, pct: Math.round((loveCount / moodTotal) * 100), col: P.rose },
+      { label: 'CURIOSITY (?)', count: questionCount, pct: Math.round((questionCount / moodTotal) * 100), col: P.teal },
+      { label: 'SORRY / DRAMA', count: sorryCount, pct: Math.round((sorryCount / moodTotal) * 100), col: P.coral },
+    ].sort((a, b) => b.count - a.count);
+
+    // Dynamic Green Flags & Red Flags (100% derived from real data!)
+    const s0 = topSenders[0] || { name: 'You', pct: 50, replyMin: 5, doubleTexts: 0, dryPct: 20, firstPct: 50 };
+    const s1 = topSenders[1] || { name: 'Them', pct: 50, replyMin: 5, doubleTexts: 0, dryPct: 20, firstPct: 50 };
+    const greenFlags = [];
+    const redFlags = [];
+
+    if (bestStreak >= 7) greenFlags.push(`${bestStreak}-day non-stop streak`);
+    if (Math.min(s0.replyMin || 99, s1.replyMin || 99) <= 5) greenFlags.push(`Lightning ${fmtReply(Math.min(s0.replyMin || 99, s1.replyMin || 99))} replies`);
+    if (laughCount >= 20) greenFlags.push(`Laughed together ${laughCount.toLocaleString()}x`);
+    if (loveCount >= 10) greenFlags.push(`${loveCount.toLocaleString()} soft / love moments`);
+    if (Math.abs(s0.pct - s1.pct) <= 14 && !isGroup) greenFlags.push('Super balanced 50/50 energy');
+    if (greenFlags.length < 3) greenFlags.push(`${daysSorted.length} days staying connected`);
+    if (greenFlags.length < 3) greenFlags.push(`${mediaCount.toLocaleString()} memories shared`);
+
+    if (nightCount / totalMsgs >= 0.22) redFlags.push(`${Math.round((nightCount / totalMsgs) * 100)}% texts after 11 PM`);
+    const dtChamp = s0.doubleTexts >= s1.doubleTexts ? s0 : s1;
+    if (dtChamp.doubleTexts >= 3) redFlags.push(`${dtChamp.name} double-texted ${dtChamp.doubleTexts}x`);
+    if (longestGapDays >= 2) redFlags.push(`${fmtGap(longestGapDays)} silent ghost gap`);
+    if (okCount >= 10) redFlags.push(`${okCount} dry "ok / hmm" replies`);
+    if (sorryCount >= 8) redFlags.push(`Said "sorry" ${sorryCount} times`);
+    if (redFlags.length < 3 && Math.abs(s0.pct - s1.pct) > 16) redFlags.push(`${s0.name} carried ${s0.pct}% alone`);
+    if (redFlags.length < 3 && deletedCount >= 3) redFlags.push(`${deletedCount} suspicious deleted msgs`);
+    if (redFlags.length < 3) redFlags.push(`Peak hour chaos: ${fmtHour(peakHour)}`);
+
+    // Compatibility / Chat Energy Score (62..99)
+    let score = 62;
+    score += Math.min(12, Math.round(bestStreak / 2.5));
+    score += Math.max(0, 10 - Math.round(Math.abs(s0.pct - 50) / 3));
+    score += Math.min(8, Math.round((laughCount / Math.max(1, totalMsgs)) * 55));
+    score += Math.min(7, (Math.min(s0.replyMin || 30, s1.replyMin || 30) <= 5 ? 7 : 3));
+    score = Math.max(55, Math.min(99, score));
+
+    // Archetype & title
     let archetype = 'GOLDEN DUO';
-    let subArch = 'certified main-character chat.';
-    if (isGroup) {
-      archetype = 'CHAOS SQUAD';
-      subArch = 'zero sleep. maximum lore.';
-    } else if (peakHour >= 23 || peakHour <= 3) {
-      archetype = 'NIGHT OWLS';
-      subArch = 'deep talks past midnight.';
-    } else if (topSenders[0] && topSenders[0].pct >= 62) {
-      archetype = 'ONE-SIDED?';
-      subArch = 'somebody is carrying this chat.';
-    } else if (laughCount >= scoped.length * 0.12) {
-      archetype = 'COMEDY CLUB';
-      subArch = 'literally zero serious convos.';
-    } else if (topSenders[0] && topSenders[0].replyMin > 0 && topSenders[0].replyMin <= 3) {
-      archetype = 'INSTANT REPLIERS';
-      subArch = 'zero seen-zone energy.';
-    }
+    let subArch = 'zero fake energy. 100% real lore.';
+    if (isGroup) { archetype = 'CHAOS SQUAD'; subArch = `${sortedSenders.length} legends. zero sleep.`; }
+    else if (nightCount / totalMsgs >= 0.30) { archetype = '3AM CONFIDANTS'; subArch = 'the whole world sleeps. you two talk.'; }
+    else if (s0.pct >= 62) { archetype = 'CARRIED HARD'; subArch = `${s0.name} kept this chat on life support.`; }
+    else if (Math.abs((s0.replyMin || 0) - (s1.replyMin || 0)) >= 12) { archetype = 'FAST vs CHILL'; subArch = 'instant replier meets "sorry saw late".'; }
+    else if (laughCount / totalMsgs >= 0.14) { archetype = 'COMEDY CLUB'; subArch = 'literally zero serious conversations.'; }
+    else if (bestStreak >= 20) { archetype = 'UNBREAKABLE'; subArch = `${bestStreak} days straight without missing.`; }
 
-    // Chat title
     let chatTitle = 'WhatsApp Chat';
     if (isGroup && fileName) {
-      chatTitle = fileName.replace(/\.txt$/i, '').replace(/^WhatsApp Chat with\s*/i, '').replace(/[_]+/g, ' ').trim().slice(0, 26);
+      chatTitle = fileName.replace(/\.txt$/i, '').replace(/^WhatsApp Chat with\s*/i, '').replace(/[_]+/g, ' ').trim().slice(0, 22);
     } else if (topSenders.length >= 2) {
       chatTitle = `${topSenders[0].name} × ${topSenders[1].name}`;
     } else if (topSenders.length === 1) {
       chatTitle = topSenders[0].name;
     }
 
-    const totalMsgs = scoped.length;
     const defaultPunchline = isGroup
-      ? `${sortedSenders.length} legends · ${totalMsgs.toLocaleString()} texts`
-      : (topSenders.length >= 2
-          ? `${topSenders[0].name} carried ${topSenders[0].pct}% of the chat`
-          : `${bestStreak}-day streak in ${yearLabel}`);
+      ? `${sortedSenders.length} members · ${totalMsgs.toLocaleString()} texts · Score ${score}/100`
+      : `${s0.name} ${s0.pct}% vs ${s1.name} ${s1.pct}% · ${score}/100 vibe`;
 
     return {
       mode: 'whatsapp',
@@ -338,35 +435,53 @@
         home_name: chatTitle.slice(0, 24),
         date_start: daysSorted[0] || '',
         date_end: daysSorted[daysSorted.length - 1] || '',
+        first_day_label: fmtShortDay(daysSorted[0] || ''),
         total_msgs: totalMsgs,
         total_words: totalWords,
+        read_min: readMin,
+        novel_pct: novelPct,
         days_active: daysSorted.length,
+        avg_per_day: Math.round(totalMsgs / Math.max(1, daysSorted.length)),
         longest_streak: bestStreak,
-        peak_day: peakDayEntry[0],
-        peak_day_label: fmtShortDay(peakDayEntry[0]),
-        peak_day_count: peakDayEntry[1],
+        max_run: maxRun,
+        max_run_sender: shortName(curRunSender || s0.name, 12),
+        longest_gap_days: Math.round(longestGapDays * 10) / 10,
+        longest_gap_label: fmtGap(longestGapDays),
+        longest_gap_range: longestGapFrom ? `${fmtShortDay(longestGapFrom)} → ${fmtShortDay(longestGapTo)}` : '',
+        peak_day_label: fmtShortDay(peakDay[0]),
+        peak_day_count: peakDay[1],
         peak_hour: peakHour,
-        peak_hour_label: fmtHour(peakHour),
-        peak_month_label: MONTHS[peakMonthIdx],
-        peak_month_count: monthly[peakMonthIdx],
+        peak_hour_label: fmtHourLong(peakHour),
+        peak_dow_label: DOWS[peakDow],
+        peak_month_label: MONTHS[peakMo],
+        peak_month_count: monthly[peakMo],
+        weekend_pct: Math.round((weekendCount / totalMsgs) * 100),
+        night_pct: Math.round((nightCount / totalMsgs) * 100),
         media_count: mediaCount,
         deleted_count: deletedCount,
+        link_count: linkCount,
+        question_count: questionCount,
         sorry_count: sorryCount,
         laugh_count: laughCount,
-        gn_count: goodNightCount,
-        ok_count: okCount,
         love_count: loveCount,
-        hourly,
-        monthly,
+        gn_count: gnCount,
+        ok_count: okCount,
+        hourly, monthly, heat,
         top_senders: topSenders,
         top_words: topWords,
+        top_emojis: topEmojis,
+        top_phrases: topPhrases,
+        moods,
+        green_flags: greenFlags.slice(0, 3),
+        red_flags: redFlags.slice(0, 3),
+        score,
         archetype,
         sub_arch: subArch,
         default_punchline: defaultPunchline,
-        // MapReel /api/orders compatibility fields
+        // Compatibility with /api/orders
         total_km: totalWords,
         trips: totalMsgs,
-        pct_earth: Math.min(100, Math.round((daysSorted.length / 365) * 100)),
+        pct_earth: score,
       },
     };
   }
@@ -374,152 +489,138 @@
   async function parseWhatsAppChat(file, onStatus) {
     if (onStatus) onStatus('Reading chat locally (never uploaded)...');
     const text = await file.text();
-    const fileHash = await hashText('wa:' + text);
+    const fileHash = await hashText('wa2:' + text);
     const parsed = parseWhatsAppText(text, file.name || 'chat.txt');
     parsed.file_hash = fileHash;
     return parsed;
   }
 
   function makeSampleChat() {
-    const senders = ['Aarav', 'Riya'];
     const lines = [];
-    const phrases = [
-      'haha seriously?!', 'good night sleep well', 'sorry yaar late ho gaya',
-      'kya plan hai weekend ka', 'bhai sun ek secret batau', 'ok done milte hain',
-      'miss you bro', 'love this reel 😂', 'acha phir call kar', '<Media omitted>',
-      'chai pe chalte hain', 'nahi bhai kal subah', 'lmao dead 😂😂',
+    const poolA = [
+      'haha seriously?! 😂😂', 'sorry yaar late ho gaya 🥺', 'bhai sun ek crazy baat batau',
+      'good night sleep well ❤️', 'kal chai pe chalte hain?', 'miss you bro honestly',
+      'are you still awake??', 'https://instagram.com/reel/abc', 'lmao dead 😂',
+      'ok ok done milte hain', 'love this vibe so much 💕', '<Media omitted>',
     ];
-    let seed = 2026;
+    const poolB = [
+      'haha no way!! 😂', 'haan batao kya hua?', 'ok', 'hmm dekh ke batata hoon',
+      'good night ❤️', 'sorry phone silent tha', 'arey kal subah call kar',
+      'epic 😂🔥', 'love you yaar thank you 🥰', '<Media omitted>', 'this message was deleted',
+    ];
+    let seed = 7777;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-    const monthWeights = [40, 22, 35, 28, 46, 52, 68, 55, 60, 74, 82, 95];
+    const weights = [48, 30, 56, 42, 68, 74, 92, 84, 70, 88, 104, 130];
     for (let m = 0; m < 12; m++) {
-      const cnt = monthWeights[m] * 3;
+      const cnt = weights[m] * 3;
       for (let i = 0; i < cnt; i++) {
         const d = 1 + Math.floor(rnd() * 27);
-        const hRoll = rnd();
-        const h = hRoll < 0.34 ? 1 : (hRoll < 0.56 ? 23 : (hRoll < 0.72 ? 22 : Math.floor(rnd() * 24)));
+        const hrR = rnd();
+        const hh = hrR < 0.30 ? 1 : (hrR < 0.50 ? 23 : (hrR < 0.65 ? 0 : (hrR < 0.80 ? 21 : 10 + Math.floor(rnd() * 11))));
         const mm = Math.floor(rnd() * 60);
-        const s = rnd() < 0.58 ? senders[0] : senders[1];
-        const msg = phrases[Math.floor(rnd() * phrases.length)];
-        const dd = String(d).padStart(2, '0'), mo = String(m + 1).padStart(2, '0');
-        const hh = String(h).padStart(2, '0'), mn = String(mm).padStart(2, '0');
-        lines.push(`${dd}/${mo}/2026, ${hh}:${mn} - ${s}: ${msg}`);
+        const isA = rnd() < 0.56;
+        const msg = isA ? poolA[Math.floor(rnd() * poolA.length)] : poolB[Math.floor(rnd() * poolB.length)];
+        lines.push(`${String(d).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/2026, ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} - ${isA ? 'Aarav' : 'Riya'}: ${msg}`);
       }
     }
     const parsed = parseWhatsAppText(lines.join('\n'), 'Demo_Chat.txt');
-    parsed.file_hash = 'demo_whatsapp_2026_sample_hash_v1';
+    parsed.file_hash = 'demo_whatsapp_2026_v2';
     parsed.isDemo = true;
     return parsed;
   }
 
-  // Synthesize crisp 128 BPM Wrapped beat inside Web Audio API (no server files!)
-  async function buildWrappedAudio(duration, style) {
+  // Smooth lo-fi / upbeat modern pop-electronic synth audio via Web Audio API
+  async function buildAudio(duration, style) {
     if (style === 'none') return null;
     const AC = global.OfflineAudioContext || global.webkitOfflineAudioContext;
     if (!AC) return null;
     const sr = 44100;
     const n = Math.floor(sr * duration);
     const ctx = new AC(2, n, sr);
-
-    const bpm = style === 'chill' ? 104 : 128;
+    const bpm = style === 'chill' ? 98 : 122;
     const beat = 60 / bpm;
-    const chords = [
-      [174.61, 207.65, 261.63, 311.13], // Fm7
-      [138.59, 174.61, 207.65, 261.63], // DbMaj7
-      [155.56, 196.00, 233.08, 261.63], // Eb6
-      [130.81, 155.56, 196.00, 233.08], // Cm7
-    ];
     const barLen = beat * 4;
-    const totalBars = Math.ceil(duration / barLen);
-
-    // Master gentle compressor/gain
+    const chords = [
+      [164.81, 207.65, 246.94, 311.13], // Emaj7
+      [138.59, 164.81, 207.65, 246.94], // C#m7
+      [110.00, 164.81, 207.65, 246.94], // Amaj9
+      [123.47, 185.00, 220.00, 246.94], // B6sus
+    ];
     const master = ctx.createGain();
-    master.gain.value = 0.65;
+    master.gain.value = 0.6;
     master.connect(ctx.destination);
 
-    // Pre-generate short noise buffer for claps/hats/whooshes
     const nzBuf = ctx.createBuffer(1, sr, sr);
     const nd = nzBuf.getChannelData(0);
     for (let i = 0; i < sr; i++) nd[i] = Math.random() * 2 - 1;
 
-    for (let b = 0; b < totalBars; b++) {
+    for (let b = 0; b < Math.ceil(duration / barLen); b++) {
       const tb = b * barLen;
       const ch = chords[b % chords.length];
-      // Warm pad
       ch.forEach(freq => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
-        osc.type = style === 'chill' ? 'sine' : 'triangle';
+        osc.type = 'sine';
         osc.frequency.value = freq;
         g.gain.setValueAtTime(0.0001, tb);
-        g.gain.exponentialRampToValueAtTime(style === 'chill' ? 0.055 : 0.045, tb + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.055, tb + 0.14);
         g.gain.exponentialRampToValueAtTime(0.0001, Math.min(duration, tb + barLen));
         osc.connect(g); g.connect(master);
         osc.start(tb); osc.stop(Math.min(duration, tb + barLen + 0.02));
       });
-      // Kick + hat pattern
+      // Soft pluck sparkle
+      for (let p = 0; p < 4; p++) {
+        const tp = tb + p * beat + (p % 2 ? beat * 0.5 : 0);
+        if (tp >= duration) break;
+        const po = ctx.createOscillator();
+        const pg = ctx.createGain();
+        po.type = 'triangle';
+        po.frequency.value = ch[p % ch.length] * 2;
+        pg.gain.setValueAtTime(style === 'chill' ? 0.045 : 0.06, tp);
+        pg.gain.exponentialRampToValueAtTime(0.0008, tp + 0.3);
+        po.connect(pg); pg.connect(master);
+        po.start(tp); po.stop(tp + 0.32);
+      }
       for (let k = 0; k < 4; k++) {
         const tk = tb + k * beat;
         if (tk >= duration) break;
         if (style !== 'chill' || k === 0 || k === 2) {
           const ko = ctx.createOscillator();
           const kg = ctx.createGain();
-          ko.type = 'sine';
-          ko.frequency.setValueAtTime(145, tk);
-          ko.frequency.exponentialRampToValueAtTime(42, tk + 0.14);
-          kg.gain.setValueAtTime(style === 'chill' ? 0.35 : 0.48, tk);
-          kg.gain.exponentialRampToValueAtTime(0.001, tk + 0.24);
+          ko.frequency.setValueAtTime(125, tk);
+          ko.frequency.exponentialRampToValueAtTime(42, tk + 0.13);
+          kg.gain.setValueAtTime(style === 'chill' ? 0.28 : 0.42, tk);
+          kg.gain.exponentialRampToValueAtTime(0.001, tk + 0.22);
           ko.connect(kg); kg.connect(master);
-          ko.start(tk); ko.stop(tk + 0.26);
+          ko.start(tk); ko.stop(tk + 0.24);
         }
-        // Clap on 2 & 4
         if (k === 1 || k === 3) {
           const ns = ctx.createBufferSource();
           ns.buffer = nzBuf;
-          const hp = ctx.createBiquadFilter();
-          hp.type = 'bandpass'; hp.frequency.value = 1800; hp.Q.value = 1.2;
+          const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700;
           const ng = ctx.createGain();
-          ng.gain.setValueAtTime(0.18, tk);
-          ng.gain.exponentialRampToValueAtTime(0.001, tk + 0.12);
-          ns.connect(hp); hp.connect(ng); ng.connect(master);
-          ns.start(tk); ns.stop(tk + 0.14);
-        }
-        // Crisp 8th hats
-        for (let s = 0; s < 2; s++) {
-          const th = tk + s * (beat / 2);
-          if (th >= duration) break;
-          const ns = ctx.createBufferSource();
-          ns.buffer = nzBuf;
-          const hp = ctx.createBiquadFilter();
-          hp.type = 'highpass'; hp.frequency.value = 6500;
-          const ng = ctx.createGain();
-          ng.gain.setValueAtTime(s === 1 ? 0.08 : 0.035, th);
-          ng.gain.exponentialRampToValueAtTime(0.001, th + 0.045);
-          ns.connect(hp); hp.connect(ng); ng.connect(master);
-          ns.start(th); ns.stop(th + 0.05);
+          ng.gain.setValueAtTime(style === 'chill' ? 0.09 : 0.15, tk);
+          ng.gain.exponentialRampToValueAtTime(0.001, tk + 0.11);
+          ns.connect(bp); bp.connect(ng); ng.connect(master);
+          ns.start(tk); ns.stop(tk + 0.12);
         }
       }
     }
-
-    // Scene transition booms
-    const seg = duration / 6;
-    for (let s = 1; s < 6; s++) {
+    // Gentle notification chime at each scene change
+    const seg = duration / 8;
+    for (let s = 1; s < 8; s++) {
       const tc = s * seg;
-      const bo = ctx.createOscillator();
-      const bg = ctx.createGain();
-      bo.frequency.setValueAtTime(115, tc);
-      bo.frequency.exponentialRampToValueAtTime(34, tc + 0.45);
-      bg.gain.setValueAtTime(0.45, tc);
-      bg.gain.exponentialRampToValueAtTime(0.001, tc + 0.55);
-      bo.connect(bg); bg.connect(master);
-      bo.start(tc); bo.stop(tc + 0.58);
+      [587.33, 880].forEach((f, idx) => {
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.001, tc + idx * 0.06);
+        g.gain.exponentialRampToValueAtTime(0.09, tc + idx * 0.06 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0005, tc + idx * 0.06 + 0.28);
+        o.connect(g); g.connect(master);
+        o.start(tc + idx * 0.06); o.stop(tc + idx * 0.06 + 0.3);
+      });
     }
-
-    try {
-      return await ctx.startRendering();
-    } catch (_) {
-      return null;
-    }
+    try { return await ctx.startRendering(); } catch (_) { return null; }
   }
 
   function rrect(ctx, x, y, w, h, r) {
@@ -533,78 +634,94 @@
     ctx.closePath();
   }
 
-  function shadowBox(ctx, x, y, w, h, r, fill, stroke, lw = 5, sx = 10, sy = 12, shCol = 'rgba(0,0,0,0.88)') {
-    if (sx || sy) {
-      rrect(ctx, x + sx, y + sy, w, h, r);
-      ctx.fillStyle = shCol;
-      ctx.fill();
-    }
+  function glassCard(ctx, x, y, w, h, r = 30, fill = 'rgba(13,46,37,0.82)', border = 'rgba(37,211,102,0.28)', lw = 2.5) {
     rrect(ctx, x, y, w, h, r);
     ctx.fillStyle = fill;
     ctx.fill();
-    if (stroke && lw > 0) {
-      ctx.strokeStyle = stroke;
+    if (border) {
+      ctx.strokeStyle = border;
       ctx.lineWidth = lw;
       ctx.stroke();
     }
   }
 
-  function drawStarburst(ctx, cx, cy, rOut, rIn, pts, fill, stroke, lw, angle) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(angle);
+  function drawTicks(ctx, x, y, read = true, size = 13) {
+    ctx.strokeStyle = read ? P.blueTick : '#8eb1a5';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
-    for (let i = 0; i < pts * 2; i++) {
-      const r = i % 2 === 0 ? rOut : rIn;
-      const a = (i * Math.PI) / pts;
-      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.moveTo(x, y + size * 0.5); ctx.lineTo(x + size * 0.35, y + size * 0.85); ctx.lineTo(x + size * 0.95, y + size * 0.15);
+    ctx.moveTo(x + size * 0.5, y + size * 0.5); ctx.lineTo(x + size * 0.85, y + size * 0.85); ctx.lineTo(x + size * 1.45, y + size * 0.15);
+    ctx.stroke();
+  }
+
+  function drawChatBubble(ctx, x, y, w, h, isOut, fill, border) {
+    const r = 28;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - (isOut ? 8 : r));
+    if (isOut) {
+      ctx.lineTo(x + w + 18, y + h + 2);
+      ctx.lineTo(x + w - r, y + h);
+    } else {
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
     }
+    ctx.lineTo(x + (isOut ? r : 0), y + h);
+    if (!isOut) {
+      ctx.lineTo(x - 18, y + h + 2);
+      ctx.lineTo(x, y + h - 8);
+    } else {
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    }
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
     ctx.closePath();
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 3; ctx.stroke(); }
-    ctx.restore();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (border) { ctx.strokeStyle = border; ctx.lineWidth = 2.5; ctx.stroke(); }
   }
 
-  function drawMarquee(ctx, y, h, bg, fg, text, speed, t, size = 32) {
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, y, W, h);
-    ctx.fillStyle = C.ink;
-    ctx.fillRect(0, y, W, 4);
-    ctx.fillRect(0, y + h - 4, W, 4);
-    ctx.font = `900 ${size}px ${FONT_SANS}`;
-    const step = ctx.measureText(text).width + 44;
-    let x = -((t * speed) % step) - step;
-    ctx.fillStyle = fg;
+  function drawHeader(ctx, stepIdx, label, totalSteps = 8) {
+    // Authentic WhatsApp Story Progress Bars at top!
+    const barGap = 10, px = 56, py = 74;
+    const bw = (W - px * 2 - barGap * (totalSteps - 1)) / totalSteps;
+    for (let i = 0; i < totalSteps; i++) {
+      rrect(ctx, px + i * (bw + barGap), py, bw, 7, 4);
+      ctx.fillStyle = i <= stepIdx ? P.mint : 'rgba(255,255,255,0.18)';
+      ctx.fill();
+    }
     ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    while (x < W + step) {
-      ctx.fillText(text, x, y + h / 2 + 2);
-      x += step;
-    }
+    ctx.font = `700 22px ${F_MONO}`;
+    ctx.fillStyle = P.teal;
+    ctx.textAlign = 'left'; ctx.fillText(label, 58, 122);
+    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(250,246,238,0.72)';
+    ctx.fillText(`0${stepIdx + 1} / 0${totalSteps}`, W - 58, 122);
   }
 
-  function drawRegMarks(ctx, col, label, t) {
-    const m = 44, ln = 34;
-    ctx.strokeStyle = col; ctx.lineWidth = 3;
-    [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
-      ctx.beginPath(); ctx.moveTo(x + sx * ln, y); ctx.lineTo(x, y); ctx.lineTo(x, y + sy * ln); ctx.stroke();
-    });
-    if (Math.floor(t * 2) % 2 === 0) {
-      ctx.fillStyle = col === C.flame ? C.acid : C.flame;
-      ctx.beginPath(); ctx.arc(64, 102, 8, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.font = `700 22px ${FONT_MONO}`;
-    ctx.fillStyle = col; ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left'; ctx.fillText(label, 84, 103);
-    ctx.textAlign = 'right'; ctx.fillText('WHATSAPP WRAPPED', W - 58, 103);
-  }
-
-  function drawDotGrid(ctx, alpha = 0.1) {
-    ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-    for (let x = 54; x < W; x += 72) {
-      for (let y = 72; y < H; y += 72) {
-        ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+  function drawWallpaper(ctx, t) {
+    // Soft ambient emerald background + subtle doodle chat-bubble pattern
+    const g = ctx.createRadialGradient(W * 0.22 + Math.sin(t * 0.5) * 80, H * 0.2, 60, W * 0.5, H * 0.55, 1300);
+    g.addColorStop(0, '#0E3B2D'); g.addColorStop(0.5, P.bgMid); g.addColorStop(1, P.bgDark);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(37,211,102,0.065)';
+    ctx.lineWidth = 2;
+    const offY = (t * 14) % 160;
+    for (let row = -1; row < 14; row++) {
+      for (let col = 0; col < 7; col++) {
+        const cx = col * 175 + (row % 2 ? 82 : 20);
+        const cy = row * 160 + offY;
+        const kind = (row + col * 3 + 14) % 4;
+        if (kind === 0) {
+          rrect(ctx, cx - 18, cy - 12, 36, 24, 9); ctx.stroke();
+        } else if (kind === 1) {
+          ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.stroke();
+        } else if (kind === 2) {
+          ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx, cy - 12); ctx.lineTo(cx + 10, cy); ctx.lineTo(cx, cy + 12); ctx.closePath(); ctx.stroke();
+        } else {
+          ctx.beginPath(); ctx.moveTo(cx - 12, cy); ctx.lineTo(cx - 4, cy + 8); ctx.lineTo(cx + 12, cy - 8); ctx.stroke();
+        }
       }
     }
   }
@@ -617,415 +734,546 @@
       this.ctx = canvas.getContext('2d');
       this.parsed = parsed;
       this.st = parsed.stats;
-      this.dur = Number((opts && opts.duration) || 30);
+      this.dur = Number((opts && opts.duration) || 36);
       this.music = (opts && opts.music) || 'wrapped_beat';
       this.punchline = (opts && opts.punchline) || this.st.default_punchline || '';
       this.totalF = Math.round(this.dur * FPS);
-      this.sceneDur = this.dur / 6;
+      this.sceneDur = this.dur / 8;
       this.audioBuf = null;
       this.rafId = null;
 
-      // Scratch canvases for crisp 60fps geometric transitions
-      this.off = document.createElement('canvas');
-      this.off.width = W; this.off.height = H;
+      this.off = document.createElement('canvas'); this.off.width = W; this.off.height = H;
       this.octx = this.off.getContext('2d');
-      this.off2 = document.createElement('canvas');
-      this.off2.width = W; this.off2.height = H;
+      this.off2 = document.createElement('canvas'); this.off2.width = W; this.off2.height = H;
       this.octx2 = this.off2.getContext('2d');
     }
 
     async prepare(onStatus) {
-      if (onStatus) onStatus('Synthesizing 128 BPM soundtrack...');
-      this.audioBuf = await buildWrappedAudio(this.dur, this.music);
+      if (onStatus) onStatus('Synthesizing soundtrack & chimes...');
+      this.audioBuf = await buildAudio(this.dur, this.music);
       if (onStatus) onStatus('Ready!');
     }
 
-    beatEnv(t) {
-      const beat = this.music === 'chill' ? 60 / 104 : 60 / 128;
-      const ph = (t % beat) / beat;
-      return Math.exp(-ph * 5.6);
-    }
-
-    _drawScene(ctx, idx, lt, t) {
+    _scene(ctx, idx, lt, t) {
       const st = this.st;
-      const be = this.beatEnv(t);
-      const sd = this.sceneDur;
-      const u = clamp01(lt / sd);
+      const s0 = st.top_senders[0] || { name: 'You', pct: 50, count: 0, firstPct: 50, firstCount: 0, replyMin: 0, avgWords: 0, doubleTexts: 0 };
+      const s1 = st.top_senders[1] || { name: 'Them', pct: 50, count: 0, firstPct: 50, firstCount: 0, replyMin: 0, avgWords: 0, doubleTexts: 0 };
 
       ctx.save();
+      drawWallpaper(ctx, t);
+
       if (idx === 0) {
-        // S1: HOOK — Obsidian + Acid Lime + Flame
-        const g = ctx.createRadialGradient(W * 0.3, H * 0.25, 40, W * 0.5, H * 0.5, 1100);
-        g.addColorStop(0, '#2a3d00'); g.addColorStop(0.55, '#130b08'); g.addColorStop(1, C.obsidian);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        drawDotGrid(ctx, 0.11);
+        // S1: LIVE WHATSAPP CHAT REPLAY HOOK
+        drawHeader(ctx, 0, `${st.year} · WHATSAPP ARCHIVE`);
 
-        drawMarquee(ctx, 168, 56, C.acid, C.ink, '100% LOCAL  *  ZERO UPLOAD  *  WHATSAPP 2026  *  NO CAP  *', 175, t, 30);
-
-        const sbS = eOutBack(clamp01(lt / 0.55), 1.8) * (1 + 0.05 * be);
-        drawStarburst(ctx, W / 2, 790, 355 * sbS, 245 * sbS, 16, 'rgba(200,255,0,0.14)', 'rgba(200,255,0,0.78)', 4, t * 0.45);
-
-        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.globalAlpha = eOutCubic(lt / 0.35);
-        ctx.font = `900 72px ${FONT_SANS}`; ctx.fillStyle = C.cream;
-        ctx.fillText('OUR', W / 2, 468);
-
-        // Giant tilted 2026
-        const ys = 1 + (1 - eOutBack(clamp01((lt - 0.12) / 0.45), 2.0)) * 0.5 + 0.025 * be;
-        ctx.save();
-        ctx.translate(W / 2, 775); ctx.rotate((-3 + Math.sin(t * 1.4) * 1.2) * Math.PI / 180); ctx.scale(ys, ys);
-        ctx.font = `900 320px ${FONT_SANS}`; ctx.textBaseline = 'middle';
-        ctx.fillStyle = C.flame; ctx.fillText(st.year === 'ALL TIME' ? 'CHAT' : st.year, 12, 12);
-        ctx.fillStyle = C.acid; ctx.fillText(st.year === 'ALL TIME' ? 'CHAT' : st.year, 0, 0);
-        ctx.restore();
-
-        ctx.globalAlpha = eOutCubic(clamp01((lt - 0.38) / 0.4));
-        ctx.font = `italic 700 100px ${FONT_SERIF}`; ctx.fillStyle = C.cream;
-        ctx.fillText('chat wrapped.', W / 2, 955);
-
-        // Chat Title Card
-        const cu = eOutBack(clamp01((lt - 0.65) / 0.45), 1.6);
-        const cy = 1175 + (1 - cu) * 80;
-        ctx.globalAlpha = 1;
-        shadowBox(ctx, 96, cy, W - 192, 152, 26, C.flame, C.ink, 5, 10, 11);
+        // Top contact bar inside a sleek phone header card
+        glassCard(ctx, 64, 185, W - 128, 128, 32, 'rgba(13,46,37,0.94)', 'rgba(37,211,102,0.4)', 3);
+        ctx.beginPath(); ctx.arc(134, 249, 40, 0, Math.PI * 2);
+        ctx.fillStyle = P.mint; ctx.fill();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `900 58px ${FONT_SANS}`; ctx.fillStyle = C.cream;
-        ctx.fillText(this.parsed.chatTitle.toUpperCase(), W / 2, cy + 56);
-        ctx.font = `700 26px ${FONT_MONO}`; ctx.fillStyle = C.ink;
-        ctx.fillText(`${st.total_msgs.toLocaleString()} MESSAGES  ·  ${st.days_active} ACTIVE DAYS`, W / 2, cy + 114);
+        ctx.font = `900 38px ${F_SANS}`; ctx.fillStyle = P.ink;
+        ctx.fillText((this.parsed.chatTitle[0] || 'W').toUpperCase(), 134, 250);
 
-        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.font = `700 26px ${FONT_MONO}`; ctx.fillStyle = 'rgba(220,224,230,0.85)';
-        ctx.fillText('PRIVATE · PROCESSED IN YOUR BROWSER', W / 2, 1435);
-        drawRegMarks(ctx, C.cream, 'CHAT ARCHIVE', t);
-      } else if (idx === 1) {
-        // S2: WHO CARRIES THE CHAT? — Flame Red + Cream + Ink
-        ctx.fillStyle = C.flame; ctx.fillRect(0, 0, W, H);
-        const off = (t * 95) % 160;
-        ctx.fillStyle = '#e52c12';
-        for (let i = -8; i < 16; i++) {
-          const x0 = i * 160 + off;
-          ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0 + 70, 0); ctx.lineTo(x0 - 480, H); ctx.lineTo(x0 - 550, H); ctx.closePath(); ctx.fill();
-        }
-        ctx.fillStyle = C.ink; ctx.fillRect(0, 150, W, 88);
+        ctx.textAlign = 'left';
+        ctx.font = `800 38px ${F_SANS}`; ctx.fillStyle = P.ivory;
+        ctx.fillText(this.parsed.chatTitle, 198, 232);
+        ctx.font = `600 24px ${F_SANS}`; ctx.fillStyle = P.mint;
+        const dots = '.'.repeat(1 + (Math.floor(t * 3) % 3));
+        ctx.fillText(lt < 1.1 ? `typing${dots}` : `online · since ${st.first_day_label || st.year}`, 198, 272);
+
+        // Date divider pill
+        rrect(ctx, W / 2 - 110, 360, 220, 44, 22);
+        ctx.fillStyle = 'rgba(17,58,47,0.92)'; ctx.fill();
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `900 42px ${FONT_SANS}`; ctx.fillStyle = C.acid;
-        ctx.fillText(this.parsed.isGroup ? 'WHO YAPPED THE MOST?' : 'WHO CARRIED THIS CHAT?', W / 2, 195);
+        ctx.font = `700 21px ${F_MONO}`; ctx.fillStyle = P.muted;
+        ctx.fillText(`${st.year} RECAP`, W / 2, 383);
 
-        const cu = eOutExpo(clamp01(lt / 1.0));
-        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        ctx.font = `900 185px ${FONT_SANS}`; ctx.fillStyle = C.ink;
-        ctx.fillText(Math.round(st.total_msgs * cu).toLocaleString(), 68, 285);
-        ctx.font = `italic 700 62px ${FONT_SERIF}`; ctx.fillStyle = C.cream;
-        ctx.fillText('total messages sent.', 72, 470);
-
-        const tops = st.top_senders.slice(0, this.parsed.isGroup ? 4 : 2);
-        const maxC = Math.max(1, tops[0] ? tops[0].count : 1);
-        tops.forEach((s, i) => {
-          const bu = eOutExpo(clamp01((lt - 0.28 - i * 0.22) / 0.75));
-          const cardH = this.parsed.isGroup ? 172 : 265;
-          const y0 = 600 + i * (cardH + 34);
-          const bg = i === 0 ? C.acid : (i === 1 ? C.cream : C.ink);
-          const fg = i < 2 ? C.ink : C.cream;
-          shadowBox(ctx, 68, y0, W - 136, cardH, 26, bg, C.ink, 5, 11, 12);
-          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-          ctx.font = `900 ${this.parsed.isGroup ? 54 : 68}px ${FONT_SANS}`; ctx.fillStyle = fg;
-          ctx.fillText(`${i + 1}. ${s.name.toUpperCase()}`, 104, y0 + 24);
-          ctx.textAlign = 'right';
-          ctx.font = `900 ${this.parsed.isGroup ? 64 : 92}px ${FONT_SANS}`;
-          ctx.fillText(`${Math.round(s.pct * bu)}%`, W - 104, y0 + (this.parsed.isGroup ? 18 : 22));
-          // Bar
-          const bw = W - 208;
-          const by = y0 + cardH - 54;
-          rrect(ctx, 104, by, bw, 28, 14);
-          ctx.fillStyle = i < 2 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.18)'; ctx.fill();
-          rrect(ctx, 104, by, Math.max(24, bw * (s.count / maxC) * bu), 28, 14);
-          ctx.fillStyle = i === 0 ? C.ink : (i === 1 ? C.cobalt : C.acid); ctx.fill();
-
-          if (!this.parsed.isGroup) {
-            ctx.textAlign = 'left';
-            ctx.font = `700 28px ${FONT_MONO}`; ctx.fillStyle = fg;
-            ctx.fillText(`${s.count.toLocaleString()} texts  ·  first msg: ${s.firstCount}x  ·  reply: ${fmtReply(s.replyMin)}`, 104, y0 + 128);
-          }
-        });
-
-        drawMarquee(ctx, 1510, 62, C.ink, C.cream, `${st.total_words.toLocaleString()} WORDS  *  ${st.longest_streak} DAY STREAK  *  PEAK ${st.peak_day_count} IN ONE DAY  *`, 190, t, 32);
-        drawRegMarks(ctx, C.ink, 'CHAT DUEL', t);
-      } else if (idx === 2) {
-        // S3: 24-HOUR RADIAL CLOCK — Midnight + Magenta + Acid
-        const g = ctx.createRadialGradient(W * 0.3, H * 0.25, 40, W * 0.5, H * 0.6, 1100);
-        g.addColorStop(0, '#441038'); g.addColorStop(0.55, '#0d1536'); g.addColorStop(1, C.night);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-
-        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.font = `700 28px ${FONT_MONO}`; ctx.fillStyle = C.magenta;
-        ctx.fillText('PEAK CHAT HOUR', W / 2, 165);
-        ctx.font = `900 185px ${FONT_SANS}`; ctx.fillStyle = C.acid;
-        ctx.fillText(st.peak_hour_label, W / 2, 210);
-        ctx.font = `italic 700 48px ${FONT_SERIF}`; ctx.fillStyle = C.cream;
-        ctx.fillText('when the real tea drops.', W / 2, 412);
-
-        const cx = W / 2, cy = 945, rIn = 175, rMax = 195;
-        const mx = Math.max(1, ...st.hourly);
-        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
-        [175, 240, 305, 370].forEach(rr => { ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke(); });
-
-        const sw = eOutExpo(clamp01((lt - 0.15) / 1.4));
-        for (let h = 0; h < 24; h++) {
-          const ang = (-90 + h * 15) * Math.PI / 180;
-          const rev = clamp01((sw * 24 - h) / 2.2);
-          const vn = st.hourly[h] / mx;
-          const isPk = h === st.peak_hour;
-          const col = isPk ? C.acid : (vn > 0.65 ? C.magenta : (vn > 0.3 ? C.cyan : '#5d6b99'));
-          const rEnd = rIn + (18 + vn * rMax) * rev * (1 + (isPk ? 0.05 * be : 0));
-          ctx.strokeStyle = col; ctx.lineWidth = isPk ? 22 : 14; ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(ang) * rIn, cy + Math.sin(ang) * rIn);
-          ctx.lineTo(cx + Math.cos(ang) * rEnd, cy + Math.sin(ang) * rEnd);
-          ctx.stroke();
-
-          if ([0, 6, 12, 18].includes(h) || isPk) {
-            const rl = rIn + rMax + 58;
-            ctx.font = isPk ? `900 30px ${FONT_SANS}` : `700 22px ${FONT_MONO}`;
-            ctx.fillStyle = isPk ? C.acid : '#c3cde1';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            const lbl = isPk ? fmtHour(h).replace(':00 ', '') : (h === 0 ? '12A' : (h === 6 ? '6A' : (h === 12 ? '12P' : '6P')));
-            ctx.fillText(lbl, cx + Math.cos(ang) * rl, cy + Math.sin(ang) * rl);
-          }
-        }
-        ctx.beginPath(); ctx.arc(cx, cy, 90, 0, Math.PI * 2);
-        ctx.fillStyle = C.pitch; ctx.fill(); ctx.strokeStyle = C.acid; ctx.lineWidth = 5; ctx.stroke();
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `900 66px ${FONT_SANS}`; ctx.fillStyle = C.acid;
-        ctx.fillText(String(st.hourly[st.peak_hour]), cx, cy - 12);
-        ctx.font = `700 20px ${FONT_MONO}`; ctx.fillStyle = C.cream;
-        ctx.fillText('TEXTS', cx, cy + 38);
-
-        shadowBox(ctx, 88, 1390, W - 176, 152, 26, C.magenta, C.ink, 5, 10, 10);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `900 58px ${FONT_SANS}`; ctx.fillStyle = C.cream;
-        ctx.fillText(st.peak_hour >= 22 || st.peak_hour <= 4 ? 'CERTIFIED NIGHT OWLS' : 'PEAK DAYTIME YAPPERS', W / 2, 1446);
-        ctx.font = `700 24px ${FONT_MONO}`; ctx.fillStyle = C.ink;
-        ctx.fillText(`BUSIEST DAY: ${st.peak_day_label} (${st.peak_day_count.toLocaleString()} MESSAGES)`, W / 2, 1502);
-        drawRegMarks(ctx, C.cream, 'CLOCK LOG', t);
-      } else if (idx === 3) {
-        // S4: THERMAL CHAT RECEIPT — Warm Paper + Ink + Flame
-        ctx.fillStyle = '#16161a'; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = '#25252d'; ctx.lineWidth = 2;
-        for (let k = -8; k < 24; k++) {
-          ctx.beginPath(); ctx.moveTo(k * 90, 0); ctx.lineTo(k * 90 - 400, H); ctx.stroke();
-        }
-        const slide = eOutCubic(clamp01(lt / 0.45));
-        const rx = 104, rw = W - 208, ry = 175 - (1 - slide) * 380, rh = 1410;
-        ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fillRect(rx + 18, ry + 20, rw, rh);
-
-        // Torn top & bottom paper polygon
-        ctx.beginPath();
-        ctx.moveTo(rx, ry);
-        for (let x = rx; x < rx + rw; x += 26) { ctx.lineTo(x + 13, ry - 14); ctx.lineTo(Math.min(rx + rw, x + 26), ry); }
-        ctx.lineTo(rx + rw, ry + rh);
-        for (let x = rx + rw; x > rx; x -= 26) { ctx.lineTo(x - 13, ry + rh + 14); ctx.lineTo(Math.max(rx, x - 26), ry + rh); }
-        ctx.closePath(); ctx.fillStyle = C.paper; ctx.fill();
-
-        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.font = `900 66px ${FONT_SANS}`; ctx.fillStyle = C.ink;
-        ctx.fillText('CHAT RECEIPT // ' + st.year, W / 2, ry + 42);
-        ctx.font = `700 24px ${FONT_MONO}`; ctx.fillStyle = '#504c44';
-        ctx.fillText(this.parsed.chatTitle.toUpperCase(), W / 2, ry + 118);
-        ctx.strokeStyle = C.ink; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(rx + 48, ry + 165); ctx.lineTo(rx + rw - 48, ry + 165); ctx.stroke();
-
-        const rows = [
-          ['TOTAL MESSAGES', st.total_msgs.toLocaleString()],
-          ['TOTAL WORDS', st.total_words.toLocaleString()],
-          ['ACTIVE DAYS', `${st.days_active}`],
-          ['LONGEST STREAK', `${st.longest_streak} DAYS`],
-          ['MEDIA SHARED', st.media_count.toLocaleString()],
-          ['"SORRY" COUNT', st.sorry_count.toLocaleString()],
-          ['LAUGHS / HAHA', st.laugh_count.toLocaleString()],
-          ['GOOD NIGHTS', st.gn_count.toLocaleString()],
-          ['"OK / HMM"', st.ok_count.toLocaleString()],
-          ['DELETED MSGS', st.deleted_count.toLocaleString()],
-        ];
-        rows.forEach(([lbl, val], i) => {
-          const rt = 0.25 + i * 0.22;
-          if (lt < rt) return;
-          const au = eOutCubic(clamp01((lt - rt) / 0.16));
-          const y = ry + 206 + i * 74 + (1 - au) * 14;
-          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-          ctx.font = `700 29px ${FONT_MONO}`; ctx.fillStyle = C.ink;
-          ctx.fillText(lbl, rx + 52, y);
-          ctx.textAlign = 'right';
-          ctx.font = `900 36px ${FONT_SANS}`; ctx.fillStyle = i < 2 ? C.flame : C.ink;
-          ctx.fillText(val, rx + rw - 52, y - 4);
-          if (i < rows.length - 1) {
-            ctx.strokeStyle = '#c4bdaf'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(rx + 52, y + 52); ctx.lineTo(rx + rw - 52, y + 52); ctx.stroke();
-          }
-        });
-
-        if (lt > 2.45) {
-          ctx.strokeStyle = C.ink; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.moveTo(rx + 48, ry + 960); ctx.lineTo(rx + rw - 48, ry + 960); ctx.stroke();
-          ctx.textAlign = 'left'; ctx.font = `900 44px ${FONT_SANS}`; ctx.fillStyle = C.ink;
-          ctx.fillText('VIBE CHECK', rx + 52, ry + 995);
-          ctx.textAlign = 'right'; ctx.fillStyle = C.flame;
-          ctx.fillText('UNFILTERED', rx + rw - 52, ry + 995);
-        }
-
-        // Barcode
-        let bx = (W - 580) / 2;
-        ctx.fillStyle = C.ink;
-        for (let k = 0; k < 66; k++) {
-          const bw = ((k * 7 + 3) % 4) * 2 + 2;
-          ctx.fillRect(bx, ry + rh - 140, bw, 68);
-          bx += bw + ((k * 5) % 4) + 2;
-          if (bx > (W + 580) / 2) break;
-        }
-        ctx.textAlign = 'center'; ctx.font = `700 22px ${FONT_MONO}`; ctx.fillStyle = '#504c44';
-        ctx.fillText('CERTIFIED REAL EXPORT RECEIPT', W / 2, ry + rh - 52);
-
-        // Red rubber stamp cleanly placed above barcode
-        if (lt >= 2.85) {
-          const su = clamp01((lt - 2.85) / 0.18);
-          const sc = (1 + (1 - eOutBack(su, 2.2)) * 1.1) * 0.88;
-          ctx.save(); ctx.translate(W / 2, ry + 1145); ctx.rotate(-0.18); ctx.scale(sc, sc);
-          rrect(ctx, -230, -68, 460, 136, 18);
-          ctx.strokeStyle = C.flame; ctx.lineWidth = 10; ctx.stroke();
-          rrect(ctx, -214, -52, 428, 104, 12);
-          ctx.lineWidth = 4; ctx.stroke();
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = `900 84px ${FONT_SANS}`; ctx.fillStyle = C.flame;
-          ctx.fillText(st.total_msgs >= 5000 ? 'UNHINGED' : 'ICONIC', 0, 4);
+        // Animated incoming bubble 1
+        const b1 = eOutBack(clamp01((lt - 0.15) / 0.42));
+        if (b1 > 0.02) {
+          ctx.save(); ctx.translate(92, 460 + (1 - b1) * 40); ctx.globalAlpha = clamp01(lt / 0.3);
+          drawChatBubble(ctx, 0, 0, 620, 118, false, P.bubbleIn, 'rgba(255,255,255,0.12)');
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = `600 34px ${F_SANS}`; ctx.fillStyle = P.ivory;
+          ctx.fillText('bro remember how much we', 34, 42);
+          ctx.fillText('actually talked this year? 😭', 34, 82);
           ctx.restore();
         }
-        drawRegMarks(ctx, C.cream, 'THERMAL LOG', t);
-      } else if (idx === 4) {
-        // S5: 2026 WAVE & TOP WORDS — Cobalt + Acid + Gold
-        ctx.fillStyle = C.cobalt; ctx.fillRect(0, 0, W, H);
-        drawDotGrid(ctx, 0.15);
 
+        // Massive outgoing hero bubble with live counter + double blue ticks
+        const b2 = eOutBack(clamp01((lt - 0.72) / 0.50));
+        if (b2 > 0.02) {
+          const cu = eOutExpo(clamp01((lt - 0.78) / 1.2));
+          ctx.save(); ctx.translate(92, 650 + (1 - b2) * 50);
+          drawChatBubble(ctx, 0, 0, 880, 405, true, P.bubbleOut, 'rgba(37,211,102,0.55)');
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.font = `700 28px ${F_MONO}`; ctx.fillStyle = P.gold;
+          ctx.fillText('WE EXCHANGED', 440, 38);
+          ctx.font = `900 170px ${F_DISP}`; ctx.fillStyle = P.ivory;
+          ctx.fillText(Math.round(st.total_msgs * cu).toLocaleString(), 440, 76);
+          ctx.font = `italic 700 58px ${F_SERIF}`; ctx.fillStyle = P.mint;
+          ctx.fillText('messages.', 440, 258);
+          ctx.font = `600 26px ${F_MONO}`; ctx.fillStyle = 'rgba(250,246,238,0.82)';
+          ctx.fillText(`${st.total_words.toLocaleString()} words  ·  ≈ ${st.read_min} min to read`, 440, 338);
+          drawTicks(ctx, 814, 360, true, 14);
+          ctx.restore();
+        }
+
+        // Fun comparison pill (Harry Potter equivalent!)
+        const b3 = eOutBack(clamp01((lt - 1.5) / 0.45));
+        if (b3 > 0.02) {
+          glassCard(ctx, 88, 1140 + (1 - b3) * 40, W - 176, 155, 32, P.ivory, null, 0);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `700 25px ${F_MONO}`; ctx.fillStyle = P.bgMid;
+          ctx.fillText('REAL-WORLD SCALE', W / 2, 1185);
+          ctx.font = `900 52px ${F_DISP}`; ctx.fillStyle = P.ink;
+          ctx.fillText(`≈ ${st.novel_pct}% OF A HARRY POTTER BOOK`, W / 2, 1244);
+        }
+
+        // Footer teaser
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `700 26px ${F_MONO}`; ctx.fillStyle = P.muted;
+        ctx.fillText('100% PRIVATE · NEVER UPLOADED · REAL .TXT', W / 2, 1580);
+      } else if (idx === 1) {
+        // S2: WHO'S MORE OBSESSED? (Tug-of-war + First Text + Yap Score + Double-Texts!)
+        drawHeader(ctx, 1, 'THE OBSESSION AUDIT');
         ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        ctx.font = `700 28px ${FONT_MONO}`; ctx.fillStyle = C.acid;
-        ctx.fillText(`MONTHLY PULSE // ${st.year}`, 70, 172);
-        ctx.font = `900 132px ${FONT_SANS}`; ctx.fillStyle = C.cream;
-        ctx.fillText('PEAK MONTH', 68, 214);
-        ctx.font = `italic 700 68px ${FONT_SERIF}`; ctx.fillStyle = C.gold;
-        ctx.fillText(`${st.peak_month_label} (${st.peak_month_count.toLocaleString()} texts)`, 70, 355);
+        ctx.font = `italic 700 50px ${F_SERIF}`; ctx.fillStyle = P.gold;
+        ctx.fillText(this.parsed.isGroup ? 'who ran the group chat?' : 'who carried this chat?', 64, 178);
+        ctx.font = `900 108px ${F_DISP}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('RECEIPTS.', 64, 232);
 
-        shadowBox(ctx, 68, 495, W - 136, 690, 30, C.obsidian, C.cream, 4, 14, 14);
-        const px0 = 112, py0 = 565, pw = W - 224, ph = 510;
-        ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 2;
-        for (let g = 0; g < 5; g++) {
-          const gy = py0 + (g * ph) / 4;
+        // Tug-of-war split bar
+        const tu = eOutExpo(clamp01((lt - 0.15) / 0.95));
+        glassCard(ctx, 64, 385, W - 128, 290, 34);
+        ctx.textAlign = 'left'; ctx.font = `800 32px ${F_MONO}`; ctx.fillStyle = P.mint;
+        ctx.fillText('MESSAGE SHARE', 104, 422);
+        const bw = W - 208;
+        const p0 = (s0.pct / 100) * bw * tu;
+        rrect(ctx, 104, 488, bw, 68, 34); ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fill();
+        if (p0 > 12) { rrect(ctx, 104, 488, p0, 68, 34); ctx.fillStyle = P.mint; ctx.fill(); }
+        if (bw - p0 > 12 && !this.parsed.isGroup) { rrect(ctx, 104 + p0 + 6, 488, Math.max(0, bw - p0 - 6), 68, 34); ctx.fillStyle = P.coral; ctx.fill(); }
+        ctx.textAlign = 'left'; ctx.font = `900 44px ${F_SANS}`; ctx.fillStyle = P.mint;
+        ctx.fillText(`${s0.name}: ${s0.pct}%`, 104, 582);
+        ctx.textAlign = 'right'; ctx.fillStyle = P.coral;
+        ctx.fillText(this.parsed.isGroup ? `${st.top_senders.length} active` : `${s1.name}: ${s1.pct}%`, W - 104, 582);
+
+        // 3 Spicy mini duel cards (First Msg, Yap Score, Double-Texts!)
+        const duels = [
+          ['WHO TEXTS FIRST', `${s0.name} ${s0.firstCount}x`, `${s1.name} ${s1.firstCount}x`, s0.firstCount >= s1.firstCount ? P.mint : P.coral, '(after 6h+ silence)'],
+          ['YAP SCORE (WORDS/MSG)', `${s0.name}: ${s0.avgWords}`, `${s1.name}: ${s1.avgWords}`, P.gold, s0.avgWords > s1.avgWords ? `${s0.name} writes essays` : `${s1.name} writes essays`],
+          ['DOUBLE-TEXT CHAMP', `${s0.name}: ${s0.doubleTexts}x`, `${s1.name}: ${s1.doubleTexts}x`, P.lav, '(3+ texts in a row!)'],
+        ];
+        duels.forEach(([title, lTxt, rTxt, acc, sub], i) => {
+          const du = eOutBack(clamp01((lt - 0.55 - i * 0.25) / 0.45));
+          if (du <= 0.02) return;
+          const y0 = 720 + i * 245 + (1 - du) * 55;
+          glassCard(ctx, 64, y0, W - 128, 212, 30, P.cardAlt, acc, 2.5);
+          ctx.textAlign = 'left'; ctx.font = `700 24px ${F_MONO}`; ctx.fillStyle = acc;
+          ctx.fillText(title, 102, y0 + 28);
+          ctx.textAlign = 'right'; ctx.font = `600 22px ${F_SANS}`; ctx.fillStyle = P.muted;
+          ctx.fillText(sub, W - 102, y0 + 28);
+          ctx.textAlign = 'left'; ctx.font = `900 58px ${F_DISP}`; ctx.fillStyle = P.ivory;
+          ctx.fillText(lTxt, 102, y0 + 86);
+          ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(250,246,238,0.82)';
+          ctx.fillText(rTxt, W - 102, y0 + 86);
+        });
+
+        // Bottom verdict strip
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `italic 700 40px ${F_SERIF}`; ctx.fillStyle = P.gold;
+        ctx.fillText(`record spam: ${st.max_run} msgs in a row (${st.max_run_sender})`, W / 2, 1555);
+      } else if (idx === 2) {
+        // S3: NOTIFICATION BATTLE — Reply Speed & Longest Ghosting!
+        drawHeader(ctx, 2, 'REPLY SPEED & GHOSTING');
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = `900 112px ${F_DISP}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('LEFT ON', 64, 178);
+        ctx.fillStyle = P.blueTick;
+        ctx.fillText('SEEN?', 64, 286);
+
+        // Two stacked iOS/WhatsApp Notification Banners
+        const fast = (s0.replyMin || 999) <= (s1.replyMin || 999) ? s0 : s1;
+        const slow = fast === s0 ? s1 : s0;
+        const cards = [
+          [fast, P.mint, 'LIGHTNING FAST REPLIER', 'actually cares about your notifications'],
+          [slow, P.coral, 'PROFESSIONALLY BUSY', 'probably saw it & replied mentally'],
+        ];
+        cards.forEach(([s, acc, tag, desc], i) => {
+          const nu = eOutBack(clamp01((lt - 0.18 - i * 0.35) / 0.48));
+          if (nu <= 0.02) return;
+          const y0 = 465 + i * 280 + (1 - nu) * 60;
+          glassCard(ctx, 64, y0, W - 128, 240, 36, 'rgba(13,46,37,0.95)', acc, 3.5);
+          // Mini WA icon circle
+          ctx.beginPath(); ctx.arc(132, y0 + 70, 30, 0, Math.PI * 2); ctx.fillStyle = acc; ctx.fill();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `900 28px ${F_SANS}`; ctx.fillStyle = P.ink; ctx.fillText(s.name[0].toUpperCase(), 132, y0 + 71);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          ctx.font = `700 23px ${F_MONO}`; ctx.fillStyle = acc; ctx.fillText(tag, 182, y0 + 44);
+          ctx.font = `800 44px ${F_SANS}`; ctx.fillStyle = P.ivory; ctx.fillText(s.name, 182, y0 + 76);
+          ctx.font = `600 26px ${F_SANS}`; ctx.fillStyle = P.muted; ctx.fillText(desc, 102, y0 + 160);
+          ctx.textAlign = 'right'; ctx.font = `900 100px ${F_DISP}`; ctx.fillStyle = acc;
+          ctx.fillText(fmtReply(s.replyMin), W - 102, y0 + 50);
+          ctx.font = `700 21px ${F_MONO}`; ctx.fillStyle = P.muted;
+          ctx.fillText('MEDIAN REPLY', W - 102, y0 + 166);
+        });
+
+        // Dramatic Ghosting Gap Card
+        const gu = eOutBack(clamp01((lt - 0.95) / 0.50));
+        if (gu > 0.02) {
+          glassCard(ctx, 64, 1065 + (1 - gu) * 50, W - 128, 300, 36, P.ivory, null, 0);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.font = `700 26px ${F_MONO}`; ctx.fillStyle = P.coral;
+          ctx.fillText('LONGEST SILENCE IN ' + st.year, W / 2, 1106);
+          ctx.font = `900 132px ${F_DISP}`; ctx.fillStyle = P.ink;
+          ctx.fillText(st.longest_gap_label.toUpperCase(), W / 2, 1148);
+          ctx.font = `italic 700 36px ${F_SERIF}`; ctx.fillStyle = P.bgMid;
+          ctx.fillText(st.longest_gap_range ? `(${st.longest_gap_range})` : 'basically inseparable', W / 2, 1296);
+        }
+
+        // Daily average pill
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 34px ${F_SANS}`; ctx.fillStyle = P.teal;
+        ctx.fillText(`avg ${st.avg_per_day} texts every active day  ·  ${st.longest_streak}-day streak`, W / 2, 1520);
+      } else if (idx === 3) {
+        // S4: MOOD BREAKDOWN + TOP EMOJIS + REPEATED QUOTES
+        drawHeader(ctx, 3, 'VIBE & SIGNATURE LINES');
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = `italic 700 50px ${F_SERIF}`; ctx.fillStyle = P.gold;
+        ctx.fillText('what did you actually', 64, 178);
+        ctx.font = `900 108px ${F_DISP}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('SOUND LIKE?', 64, 232);
+
+        // Mood bars
+        glassCard(ctx, 64, 385, W - 128, 415, 34);
+        ctx.font = `700 24px ${F_MONO}`; ctx.fillStyle = P.teal;
+        ctx.fillText('EMOTIONAL DNA', 102, 420);
+        st.moods.forEach((m, i) => {
+          const mu = eOutExpo(clamp01((lt - 0.15 - i * 0.16) / 0.75));
+          const y = 475 + i * 76;
+          ctx.textAlign = 'left'; ctx.font = `800 26px ${F_SANS}`; ctx.fillStyle = P.ivory;
+          ctx.fillText(m.label, 102, y);
+          ctx.textAlign = 'right'; ctx.font = `800 28px ${F_MONO}`; ctx.fillStyle = m.col;
+          ctx.fillText(`${Math.round(m.pct * mu)}% (${m.count})`, W - 102, y);
+          rrect(ctx, 102, y + 36, W - 204, 18, 9); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill();
+          if (m.pct > 0) {
+            rrect(ctx, 102, y + 36, Math.max(16, (W - 204) * (m.pct / 100) * mu), 18, 9);
+            ctx.fillStyle = m.col; ctx.fill();
+          }
+        });
+
+        // Top Emojis Showcase
+        glassCard(ctx, 64, 838, W - 128, 225, 34, P.cardAlt, 'rgba(255,207,84,0.35)', 2.5);
+        ctx.textAlign = 'left'; ctx.font = `700 24px ${F_MONO}`; ctx.fillStyle = P.gold;
+        ctx.fillText('TOP EMOJIS', 102, 870);
+        const ems = st.top_emojis.length ? st.top_emojis : [{ emoji: '💬', count: st.total_msgs }];
+        const ew = (W - 204) / ems.length;
+        ems.forEach((e, i) => {
+          const cx = 102 + ew * (i + 0.5);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `72px ${F_SANS}`; ctx.fillText(e.emoji, cx, 958);
+          ctx.font = `700 24px ${F_MONO}`; ctx.fillStyle = P.ivory;
+          ctx.fillText(`×${e.count}`, cx, 1026);
+        });
+
+        // Catchphrase Chat Bubbles
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = `700 24px ${F_MONO}`; ctx.fillStyle = P.mint;
+        ctx.fillText('YOUR MOST REPEATED PHRASES', 68, 1110);
+        const phrases = st.top_phrases.length ? st.top_phrases : st.top_words.slice(0, 3).map(w => ({ phrase: w.word.toLowerCase(), count: w.count }));
+        phrases.forEach((ph, i) => {
+          const pu = eOutBack(clamp01((lt - 0.65 - i * 0.22) / 0.42));
+          if (pu <= 0.02) return;
+          const isOut = i % 2 === 1;
+          const y = 1168 + i * 116 + (1 - pu) * 30;
+          const txt = `"${ph.phrase}"`;
+          ctx.font = `800 38px ${F_SANS}`;
+          const bw = Math.min(W - 180, ctx.measureText(txt).width + 210);
+          const x = isOut ? W - 82 - bw : 82;
+          drawChatBubble(ctx, x, y, bw, 92, isOut, isOut ? P.bubbleOut : P.ivory, null);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = isOut ? P.ivory : P.ink;
+          ctx.fillText(txt, x + 32, y + 46);
+          ctx.textAlign = 'right'; ctx.font = `700 24px ${F_MONO}`;
+          ctx.fillStyle = isOut ? P.mint : P.coral;
+          ctx.fillText(`×${ph.count}`, x + bw - 30, y + 46);
+        });
+      } else if (idx === 4) {
+        // S5: 7x24 GITHUB-STYLE ACTIVITY HEATMAP (COMPLETELY NEW!)
+        drawHeader(ctx, 4, 'THE 7×24 HEATMAP');
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = `700 26px ${F_MONO}`; ctx.fillStyle = P.mint;
+        ctx.fillText(`PEAK: ${st.peak_dow_label} · ${st.peak_hour_label}`, 64, 178);
+        ctx.font = `900 112px ${F_DISP}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('WHEN YOU', 64, 218);
+        ctx.fillStyle = P.gold;
+        ctx.fillText('ACTUALLY TALK', 64, 326);
+
+        // 7 columns (MON..SUN) x 24 rows (0..23) -> super readable vertical heatmap!
+        glassCard(ctx, 56, 468, W - 112, 920, 34, 'rgba(6,24,19,0.92)', 'rgba(37,211,102,0.28)', 2.5);
+        const mxH = Math.max(1, ...st.heat.flat());
+        const gx0 = 148, gy0 = 540, gw = W - 232, gh = 810;
+        const cw = gw / 7, rh = gh / 24;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.font = `800 22px ${F_MONO}`;
+        DOW_ORD.forEach((dIdx, col) => {
+          ctx.fillStyle = DOWS[dIdx] === st.peak_dow_label ? P.gold : P.muted;
+          ctx.fillText(DOWS[dIdx], gx0 + cw * (col + 0.5), gy0 - 12);
+        });
+        const sweep = eOutExpo(clamp01((lt - 0.1) / 1.3));
+        for (let h = 0; h < 24; h++) {
+          if (h % 3 === 0 || h === st.peak_hour) {
+            ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+            ctx.font = h === st.peak_hour ? `900 22px ${F_MONO}` : `600 19px ${F_MONO}`;
+            ctx.fillStyle = h === st.peak_hour ? P.gold : '#6b9487';
+            ctx.fillText(fmtHour(h), gx0 - 16, gy0 + rh * (h + 0.5));
+          }
+          if (h / 24 > sweep + 0.08) continue;
+          for (let col = 0; col < 7; col++) {
+            const dIdx = DOW_ORD[col];
+            const val = st.heat[dIdx][h] / mxH;
+            const x = gx0 + col * cw + 4, y = gy0 + h * rh + 3;
+            let cFill = 'rgba(255,255,255,0.045)';
+            if (val > 0.78) cFill = P.gold;
+            else if (val > 0.5) cFill = P.mint;
+            else if (val > 0.25) cFill = '#128C5E';
+            else if (val > 0) cFill = '#0D4A36';
+            rrect(ctx, x, y, cw - 8, rh - 6, 7);
+            ctx.fillStyle = cFill; ctx.fill();
+          }
+        }
+
+        // Bottom 2 stat pills
+        glassCard(ctx, 56, 1425, 470, 145, 28, P.cardAlt, P.lav, 2.5);
+        glassCard(ctx, 554, 1425, 470, 145, 28, P.cardAlt, P.gold, 2.5);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `900 66px ${F_DISP}`; ctx.fillStyle = P.lav; ctx.fillText(`${st.night_pct}%`, 291, 1480);
+        ctx.font = `700 22px ${F_MONO}`; ctx.fillStyle = P.ivory; ctx.fillText('LATE-NIGHT (11PM–4AM)', 291, 1536);
+        ctx.font = `900 66px ${F_DISP}`; ctx.fillStyle = P.gold; ctx.fillText(`${st.weekend_pct}%`, 789, 1480);
+        ctx.font = `700 22px ${F_MONO}`; ctx.fillStyle = P.ivory; ctx.fillText('WEEKEND ENERGY', 789, 1536);
+      } else if (idx === 5) {
+        // S6: GREEN FLAGS vs RED FLAGS VERDICT! (MASSIVELY VIRAL!)
+        drawHeader(ctx, 5, 'THE OFFICIAL VERDICT');
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.font = `900 106px ${F_DISP}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('GREEN FLAGS', W / 2, 180);
+        ctx.font = `italic 700 54px ${F_SERIF}`; ctx.fillStyle = P.gold;
+        ctx.fillText('vs', W / 2, 288);
+        ctx.font = `900 106px ${F_DISP}`; ctx.fillStyle = P.coral;
+        ctx.fillText('RED FLAGS', W / 2, 344);
+
+        // Green Flags Card
+        const g1 = eOutBack(clamp01((lt - 0.18) / 0.48));
+        if (g1 > 0.02) {
+          glassCard(ctx, 64, 495 + (1 - g1) * 45, W - 128, 465, 36, 'rgba(13,62,40,0.94)', P.mint, 4);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          ctx.font = `900 36px ${F_MONO}`; ctx.fillStyle = P.mint;
+          ctx.fillText('✓  GREEN FLAGS', 104, 535);
+          st.green_flags.forEach((f, i) => {
+            const fu = eOutCubic(clamp01((lt - 0.35 - i * 0.22) / 0.3));
+            const fy = 615 + i * 108;
+            ctx.globalAlpha = fu;
+            rrect(ctx, 102, fy, W - 204, 82, 20);
+            ctx.fillStyle = 'rgba(37,211,102,0.14)'; ctx.fill();
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.font = `800 36px ${F_SANS}`; ctx.fillStyle = P.ivory;
+            ctx.fillText(`+  ${f}`, 132, fy + 42);
+            ctx.globalAlpha = 1;
+          });
+        }
+
+        // Red Flags Card
+        const r1 = eOutBack(clamp01((lt - 0.72) / 0.48));
+        if (r1 > 0.02) {
+          glassCard(ctx, 64, 1005 + (1 - r1) * 45, W - 128, 465, 36, 'rgba(64,20,24,0.92)', P.coral, 4);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          ctx.font = `900 36px ${F_MONO}`; ctx.fillStyle = P.coral;
+          ctx.fillText('!  RED FLAGS', 104, 1045);
+          st.red_flags.forEach((f, i) => {
+            const fu = eOutCubic(clamp01((lt - 0.92 - i * 0.22) / 0.3));
+            const fy = 1125 + i * 108;
+            ctx.globalAlpha = fu;
+            rrect(ctx, 102, fy, W - 204, 82, 20);
+            ctx.fillStyle = 'rgba(255,107,74,0.16)'; ctx.fill();
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.font = `800 36px ${F_SANS}`; ctx.fillStyle = P.ivory;
+            ctx.fillText(`×  ${f}`, 132, fy + 42);
+            ctx.globalAlpha = 1;
+          });
+        }
+
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `italic 700 38px ${F_SERIF}`; ctx.fillStyle = P.gold;
+        ctx.fillText('still wouldn’t mute this chat.', W / 2, 1550);
+      } else if (idx === 6) {
+        // S7: SMOOTH SPLINE AREA CHART + MEDIA/RECEIPT STATS
+        drawHeader(ctx, 6, `${st.year} TIMELINE CURVE`);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.font = `700 26px ${F_MONO}`; ctx.fillStyle = P.teal;
+        ctx.fillText(`BUSIEST DAY: ${st.peak_day_label} (${st.peak_day_count} TEXTS)`, 64, 178);
+        ctx.font = `900 108px ${F_DISP}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('PEAK MONTH:', 64, 218);
+        ctx.font = `italic 700 72px ${F_SERIF}`; ctx.fillStyle = P.mint;
+        ctx.fillText(`${st.peak_month_label} (${st.peak_month_count.toLocaleString()})`, 64, 336);
+
+        // Glowing Smooth Area Chart
+        glassCard(ctx, 56, 465, W - 112, 585, 34);
+        const px0 = 104, py0 = 540, pw = W - 208, ph = 420;
+        const mMax = Math.max(1, ...st.monthly);
+        ctx.strokeStyle = 'rgba(255,255,255,0.09)'; ctx.lineWidth = 2;
+        for (let g = 0; g < 4; g++) {
+          const gy = py0 + (g * ph) / 3;
           ctx.beginPath(); ctx.moveTo(px0, gy); ctx.lineTo(px0 + pw, gy); ctx.stroke();
         }
-        const mMax = Math.max(1, ...st.monthly);
-        const bw = pw / 12;
-        for (let m = 0; m < 12; m++) {
-          const bu = eOutBack(clamp01((lt - 0.18 - m * 0.08) / 0.45), 1.3);
-          const bh = Math.max(4, (st.monthly[m] / mMax) * (ph * 0.88) * bu);
-          const x = px0 + bw * m + 10;
-          const isPk = st.monthly[m] === mMax && mMax > 0;
-          rrect(ctx, x, py0 + ph - bh, bw - 20, bh, 8);
-          ctx.fillStyle = isPk ? C.acid : (st.monthly[m] > mMax * 0.6 ? C.flame : C.cyan);
-          ctx.fill();
-          ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-          ctx.font = `700 22px ${FONT_MONO}`; ctx.fillStyle = isPk ? C.acid : '#b5bed0';
-          ctx.fillText(MONTHS[m], px0 + bw * (m + 0.5), py0 + ph + 18);
-        }
-
-        // Top Words pills
-        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-        ctx.font = `700 28px ${FONT_MONO}`; ctx.fillStyle = C.cream;
-        ctx.fillText('MOST USED WORDS', 70, 1240);
-        const words = st.top_words.length ? st.top_words : [{ word: 'CHAT', count: st.total_msgs }];
-        let wx = 70, wy = 1295;
-        words.slice(0, 5).forEach((wd, i) => {
-          const txt = `${wd.word} (${wd.count})`;
-          ctx.font = `900 38px ${FONT_SANS}`;
-          const tw = ctx.measureText(txt).width + 52;
-          if (wx + tw > W - 68) { wx = 70; wy += 98; }
-          const bg = i === 0 ? C.acid : (i === 1 ? C.gold : (i === 2 ? C.flame : C.cream));
-          const fg = i === 2 ? C.cream : C.ink;
-          shadowBox(ctx, wx, wy, tw, 76, 38, bg, C.ink, 4, 6, 7);
-          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = fg; ctx.fillText(txt, wx + 26, wy + 40);
-          wx += tw + 18;
-        });
-        drawRegMarks(ctx, C.cream, 'MONTHLY WAVE', t);
-      } else {
-        // S6: COLLECTOR CARD FINALE — Obsidian + Acid + Flame
-        const g = ctx.createRadialGradient(W * 0.25, H * 0.2, 40, W * 0.5, H * 0.6, 1100);
-        g.addColorStop(0, '#334800'); g.addColorStop(0.55, '#2b081b'); g.addColorStop(1, C.pitch);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        drawDotGrid(ctx, 0.11);
-
-        drawStarburst(ctx, W - 95, 290, 170, 115, 14, 'rgba(200,255,0,0.18)', 'rgba(200,255,0,0.85)', 3, t * 0.55);
-
-        const cu = eOutBack(clamp01(lt / 0.52), 1.45);
+        const drawU = eOutExpo(clamp01((lt - 0.15) / 1.2));
+        const pts = st.monthly.map((v, i) => [px0 + (i / 11) * pw, py0 + ph - (v / mMax) * (ph * 0.88)]);
         ctx.save();
-        ctx.translate(W / 2, 900);
-        ctx.rotate(Math.sin(t * 1.1) * 0.022);
-        ctx.scale(cu * (1 + 0.015 * be), cu * (1 + 0.015 * be));
-
-        const cw = 916, ch = 1230, x0 = -cw / 2, y0 = -ch / 2;
-        rrect(ctx, x0 + 18, y0 + 20, cw, ch, 40); ctx.fillStyle = C.acid; ctx.fill();
-        rrect(ctx, x0, y0, cw, ch, 40); ctx.fillStyle = C.obsidian; ctx.fill(); ctx.strokeStyle = C.cream; ctx.lineWidth = 6; ctx.stroke();
-
-        // Top red bar
-        rrect(ctx, x0, y0, cw, 108, 38); ctx.fillStyle = C.flame; ctx.fill();
-        ctx.fillRect(x0 + 3, y0 + 68, cw - 6, 40);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `700 28px ${FONT_MONO}`; ctx.fillStyle = C.cream;
-        ctx.fillText(`WHATSAPP WRAPPED // ${st.year}`, 0, y0 + 54);
-
-        ctx.font = `900 54px ${FONT_SANS}`; ctx.fillStyle = C.cream;
-        ctx.fillText(this.parsed.chatTitle.toUpperCase(), 0, y0 + 195);
-        ctx.font = `900 100px ${FONT_SANS}`; ctx.fillStyle = C.acid;
-        ctx.fillText(st.archetype, 0, y0 + 325);
-        ctx.font = `italic 700 52px ${FONT_SERIF}`; ctx.fillStyle = C.cream;
-        ctx.fillText(st.sub_arch, 0, y0 + 425);
-
-        const tiles = [
-          [st.total_msgs.toLocaleString(), 'MESSAGES', C.acid, C.ink],
-          [st.total_words.toLocaleString(), 'WORDS', C.cyan, C.ink],
-          [st.peak_hour_label, 'PEAK HOUR', C.magenta, C.cream],
-          [`${st.longest_streak} DAYS`, 'STREAK', C.gold, C.ink],
-        ];
-        tiles.forEach(([val, lbl, bg, fg], i) => {
-          const col = i % 2, row = Math.floor(i / 2);
-          const tx = x0 + 48 + col * 424, ty = y0 + 528 + row * 214;
-          shadowBox(ctx, tx, ty, 396, 184, 24, bg, C.ink, 4, 7, 8, 'rgba(0,0,0,0.9)');
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = `900 72px ${FONT_SANS}`; ctx.fillStyle = fg;
-          ctx.fillText(val, tx + 198, ty + 76);
-          ctx.font = `700 24px ${FONT_MONO}`; ctx.fillText(lbl, tx + 198, ty + 142);
+        ctx.beginPath(); ctx.rect(px0 - 12, py0 - 40, (pw + 24) * drawU, ph + 80); ctx.clip();
+        // Area fill
+        const ag = ctx.createLinearGradient(0, py0, 0, py0 + ph);
+        ag.addColorStop(0, 'rgba(37,211,102,0.52)'); ag.addColorStop(1, 'rgba(37,211,102,0.0)');
+        ctx.beginPath(); ctx.moveTo(pts[0][0], py0 + ph);
+        pts.forEach(([x, y], i) => {
+          if (i === 0) ctx.lineTo(x, y);
+          else {
+            const cx = (pts[i - 1][0] + x) / 2;
+            ctx.bezierCurveTo(cx, pts[i - 1][1], cx, y, x, y);
+          }
         });
-
-        // Bottom punchline pill inside card
-        ctx.font = `800 32px ${FONT_SANS}`;
-        const pw = Math.min(cw - 80, ctx.measureText(this.punchline).width + 72);
-        shadowBox(ctx, -pw / 2, y0 + 1004, pw, 72, 36, C.cream, C.ink, 4, 0, 0);
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink;
-        ctx.fillText(this.punchline, 0, y0 + 1041);
-
-        ctx.font = `700 24px ${FONT_MONO}`; ctx.fillStyle = C.acid;
-        ctx.fillText('SHARE THIS WITH YOUR #1 CHAT', 0, y0 + 1144);
+        ctx.lineTo(pts[11][0], py0 + ph); ctx.closePath(); ctx.fillStyle = ag; ctx.fill();
+        // Stroke line
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => {
+          if (i === 0) ctx.moveTo(x, y);
+          else {
+            const cx = (pts[i - 1][0] + x) / 2;
+            ctx.bezierCurveTo(cx, pts[i - 1][1], cx, y, x, y);
+          }
+        });
+        ctx.strokeStyle = P.mint; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.stroke();
+        // Peak dot
+        const pkIdx = st.monthly.indexOf(mMax);
+        const [pkx, pky] = pts[pkIdx];
+        ctx.beginPath(); ctx.arc(pkx, pky, 14, 0, Math.PI * 2); ctx.fillStyle = P.gold; ctx.fill();
+        ctx.strokeStyle = P.ink; ctx.lineWidth = 4; ctx.stroke();
         ctx.restore();
 
-        drawRegMarks(ctx, C.cream, 'FIN // 2026', t);
+        // Month labels
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        MONTHS.forEach((m, i) => {
+          const isPk = m === st.peak_month_label;
+          ctx.font = isPk ? `900 22px ${F_MONO}` : `600 19px ${F_MONO}`;
+          ctx.fillStyle = isPk ? P.gold : P.muted;
+          ctx.fillText(m, px0 + (i / 11) * pw, py0 + ph + 20);
+        });
+
+        // 2x3 Micro-stat Vault Grid
+        const vault = [
+          [st.media_count.toLocaleString(), 'MEDIA / PICS', P.mint],
+          [st.link_count.toLocaleString(), 'LINKS / REELS', P.teal],
+          [st.question_count.toLocaleString(), 'QUESTIONS (?)', P.gold],
+          [st.gn_count.toLocaleString(), 'GOOD NIGHTS', P.lav],
+          [st.sorry_count.toLocaleString(), 'SORRYS SAID', P.coral],
+          [st.deleted_count.toLocaleString(), 'DELETED MSGS', P.rose],
+        ];
+        vault.forEach(([v, l, col], i) => {
+          const colI = i % 2, rowI = Math.floor(i / 2);
+          const bx = 56 + colI * 494, by = 1095 + rowI * 164;
+          glassCard(ctx, bx, by, 474, 142, 26, P.cardAlt, 'rgba(255,255,255,0.1)', 2);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.font = `900 66px ${F_DISP}`; ctx.fillStyle = col;
+          ctx.fillText(v, bx + 32, by + 58);
+          ctx.font = `700 22px ${F_MONO}`; ctx.fillStyle = P.ivory;
+          ctx.fillText(l, bx + 34, by + 112);
+        });
+      } else {
+        // S8: SHAREABLE PASSPORT / VIBE SCORE FINALE
+        drawHeader(ctx, 7, 'OFFICIAL CHAT PASSPORT');
+        const cu = eOutBack(clamp01(lt / 0.55), 1.35);
+        ctx.save();
+        ctx.translate(W / 2, 920);
+        ctx.scale(cu, cu);
+        const cw = 930, ch = 1280, x0 = -cw / 2, y0 = -ch / 2;
+
+        // Passport soft emerald glow + ivory border
+        rrect(ctx, x0, y0, cw, ch, 44);
+        ctx.fillStyle = '#08241C'; ctx.fill();
+        ctx.strokeStyle = P.mint; ctx.lineWidth = 6; ctx.stroke();
+
+        // Top Gold Boarding Band
+        rrect(ctx, x0 + 3, y0 + 3, cw - 6, 118, 40);
+        ctx.fillStyle = P.mint; ctx.fill();
+        ctx.fillRect(x0 + 3, y0 + 78, cw - 6, 44);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `900 32px ${F_MONO}`; ctx.fillStyle = P.ink;
+        ctx.fillText(`CHAT PASSPORT  ·  ${st.year} EDITION`, 0, y0 + 62);
+
+        ctx.font = `800 48px ${F_SANS}`; ctx.fillStyle = P.ivory;
+        ctx.fillText(this.parsed.chatTitle, 0, y0 + 195);
+
+        // Big Vibe Score Ring
+        const su = eOutExpo(clamp01((lt - 0.25) / 1.0));
+        ctx.beginPath(); ctx.arc(0, y0 + 375, 118, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 18; ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, y0 + 375, 118, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (st.score / 100) * su);
+        ctx.strokeStyle = P.gold; ctx.lineWidth = 18; ctx.lineCap = 'round'; ctx.stroke();
+        ctx.font = `900 92px ${F_DISP}`; ctx.fillStyle = P.gold;
+        ctx.fillText(`${Math.round(st.score * su)}`, 0, y0 + 362);
+        ctx.font = `700 22px ${F_MONO}`; ctx.fillStyle = P.ivory;
+        ctx.fillText('VIBE SCORE / 100', 0, y0 + 422);
+
+        // Archetype title
+        ctx.font = `900 92px ${F_DISP}`; ctx.fillStyle = P.mint;
+        ctx.fillText(st.archetype, 0, y0 + 572);
+        ctx.font = `italic 700 42px ${F_SERIF}`; ctx.fillStyle = P.ivory;
+        ctx.fillText(st.sub_arch, 0, y0 + 648);
+
+        // Perforated ticket divider
+        ctx.setLineDash([12, 10]); ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x0 + 48, y0 + 720); ctx.lineTo(x0 + cw - 48, y0 + 720); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 4 Clean KPI Tiles
+        const kpis = [
+          [st.total_msgs.toLocaleString(), 'MESSAGES', P.mint],
+          [`${st.longest_streak} DAYS`, 'STREAK', P.gold],
+          [st.peak_hour_label, 'PEAK HOUR', P.teal],
+          [st.longest_gap_label.toUpperCase(), 'MAX GAP', P.coral],
+        ];
+        kpis.forEach(([val, lbl, col], i) => {
+          const ci = i % 2, ri = Math.floor(i / 2);
+          const tx = x0 + 52 + ci * 424, ty = y0 + 758 + ri * 155;
+          rrect(ctx, tx, ty, 402, 134, 24);
+          ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill();
+          ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `900 56px ${F_DISP}`; ctx.fillStyle = col; ctx.fillText(val, tx + 201, ty + 54);
+          ctx.font = `700 21px ${F_MONO}`; ctx.fillStyle = P.ivory; ctx.fillText(lbl, tx + 201, ty + 104);
+        });
+
+        // Custom punchline bubble
+        ctx.font = `700 30px ${F_SANS}`;
+        const pw = Math.min(cw - 88, ctx.measureText(this.punchline).width + 68);
+        rrect(ctx, -pw / 2, y0 + 1096, pw, 68, 34);
+        ctx.fillStyle = P.ivory; ctx.fill();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = P.ink;
+        ctx.fillText(this.punchline, 0, y0 + 1131);
+
+        ctx.font = `700 24px ${F_MONO}`; ctx.fillStyle = P.mint;
+        ctx.fillText('SCREENSHOT & SEND TO THIS CHAT', 0, y0 + 1214);
+        drawTicks(ctx, 250, y0 + 1205, true, 12);
+        ctx.restore();
       }
       ctx.restore();
     }
 
     _drawWatermark(ctx) {
       ctx.save();
-      ctx.translate(W / 2, H / 2);
-      ctx.rotate(-0.42);
+      ctx.translate(W / 2, H / 2); ctx.rotate(-0.42);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `900 74px ${FONT_SANS}`;
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.font = `900 68px ${F_DISP}`;
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
       ctx.fillText('PREVIEW ONLY · UNLOCK HD', 0, -240);
       ctx.fillText('MAPREEL STUDIO · ₹49', 0, 0);
       ctx.fillText('PREVIEW ONLY · UNLOCK HD', 0, 240);
@@ -1034,48 +1282,24 @@
 
     renderFrame(fi, watermark = false) {
       const t = fi / FPS;
-      const sIdx = Math.min(5, Math.floor(t / this.sceneDur));
+      const sIdx = Math.min(7, Math.floor(t / this.sceneDur));
       const lt = t - sIdx * this.sceneDur;
       const ctx = this.ctx;
-
-      // Fast 0.28s geometric wipe transitions (zero allocations per frame!)
       const trD = 0.28;
+
       if (sIdx > 0 && lt < trD) {
-        const prevLt = this.sceneDur - (trD - lt);
-        this._drawScene(this.octx, sIdx - 1, prevLt, t);
-        this._drawScene(this.octx2, sIdx, lt, t);
+        this._scene(this.octx, sIdx - 1, this.sceneDur - (trD - lt), t);
+        this._scene(this.octx2, sIdx, lt, t);
         const e = eIOQuint(lt / trD);
         ctx.drawImage(this.off, 0, 0);
-        ctx.save();
-        if (sIdx % 3 === 0) {
-          const xc = -360 + (W + 720) * e;
-          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(xc + 200, 0); ctx.lineTo(xc - 200, H); ctx.lineTo(0, H); ctx.closePath(); ctx.clip();
-          ctx.drawImage(this.off2, 0, 0);
-          ctx.restore();
-          ctx.strokeStyle = C.acid; ctx.lineWidth = 18;
-          ctx.beginPath(); ctx.moveTo(xc + 200, 0); ctx.lineTo(xc - 200, H); ctx.stroke();
-        } else if (sIdx % 3 === 1) {
-          const r = Math.hypot(W, H) * 0.62 * e;
-          ctx.beginPath(); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2); ctx.clip();
-          ctx.drawImage(this.off2, 0, 0);
-          ctx.restore();
-          ctx.strokeStyle = C.flame; ctx.lineWidth = 14;
-          ctx.beginPath(); ctx.arc(W / 2, H / 2, r, 0, Math.PI * 2); ctx.stroke();
-        } else {
-          const bands = 6, bh = H / bands;
-          ctx.beginPath();
-          for (let b = 0; b < bands; b++) {
-            const cur = bh * clamp01(e * 1.25 - b * 0.05);
-            if (cur > 0) ctx.rect(0, b * bh, W, cur);
-          }
-          ctx.clip();
-          ctx.drawImage(this.off2, 0, 0);
-          ctx.restore();
-        }
+        // Smooth modern slide-push transition (WhatsApp Story feel!)
+        const xOff = Math.round((1 - e) * W);
+        ctx.drawImage(this.off2, xOff, 0);
+        ctx.fillStyle = P.mint;
+        ctx.fillRect(xOff - 5, 0, 10, H);
       } else {
-        this._drawScene(ctx, sIdx, lt, t);
+        this._scene(ctx, sIdx, lt, t);
       }
-
       if (watermark) this._drawWatermark(ctx);
     }
 

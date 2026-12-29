@@ -348,7 +348,7 @@
   </div>
 
   <script src="/static/mapreel.js?v=9"></script>
-  <script src="/static/whatsapp.js?v=1"></script>
+  <script src="/static/whatsapp.js?v=2"></script>
   <script>
     const tabMap = document.getElementById('tabMap');
     const tabWa = document.getElementById('tabWa');
@@ -384,12 +384,12 @@
       const durEl = document.getElementById('dur');
       const musEl = document.getElementById('music');
       if (tab === 'wa') {
-        document.getElementById('heroBadge').textContent = 'Viral Chat Wrapped · 5-Second Export';
-        document.getElementById('heroTitle').innerHTML = 'Turn Your Chat into a <span style="color:#25d366">Viral Wrapped</span>';
-        document.getElementById('heroSub').innerHTML = 'Your WhatsApp <b>.txt</b> stays 100% private & renders right in your browser (receipt, 24h clock, who texts first). Unlock clean HD export for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> via UPI.';
-        durEl.innerHTML = '<option value="24">24 sec (Snappy)</option><option value="30" selected>30 sec (Recommended)</option>';
-        musEl.innerHTML = '<option value="wrapped_beat" selected>Wrapped Beat (128 BPM)</option><option value="chill">Late Night Chill</option><option value="none">No Audio (Add on IG)</option>';
-        document.getElementById('punch').placeholder = 'e.g. Aarav carried 58% of the chat';
+        document.getElementById('heroBadge').textContent = 'Chat Passport · 8 Scenes · 12+ Viral Stats';
+        document.getElementById('heroTitle').innerHTML = 'Turn Your Chat into a <span style="color:#25d366">Story Archive</span>';
+        document.getElementById('heroSub').innerHTML = '100% private in-browser <b>.txt</b> recap: live chat bubbles, who texts first, reply speed, 7×24 heatmap, emojis, Green/Red Flags & Vibe Score Passport. Unlock HD for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b>.';
+        durEl.innerHTML = '<option value="32">32 sec (Snappy)</option><option value="40" selected>40 sec (Recommended)</option><option value="48">48 sec (Extended)</option>';
+        musEl.innerHTML = '<option value="wrapped_beat" selected>Emerald Synth Pop (122 BPM)</option><option value="chill">Late Night Lo-Fi Chill</option><option value="none">No Audio (Add on IG)</option>';
+        document.getElementById('punch').placeholder = 'e.g. Aarav 56% vs Riya 44% · 91/100 vibe';
       } else {
         document.getElementById('heroBadge').textContent = '3D Terrain Journal · Instant Browser Render';
         document.getElementById('heroTitle').innerHTML = 'Turn Your Year into a <span>Map Reel</span>';
@@ -507,14 +507,22 @@
         document.getElementById('sKmLbl').textContent = 'messages';
         document.getElementById('sTrips').textContent = s.total_words.toLocaleString();
         document.getElementById('sTripsLbl').textContent = 'words';
-        document.getElementById('sEarth').textContent = `${s.longest_streak}d`;
-        document.getElementById('sEarthLbl').textContent = 'longest streak';
+        document.getElementById('sEarth').textContent = `${s.score}/100`;
+        document.getElementById('sEarthLbl').textContent = 'vibe score';
         (s.top_senders || []).forEach(c => {
           const el = document.createElement('span'); el.className = 'chip';
           el.textContent = `${c.name}: ${c.pct}% (${c.count.toLocaleString()})`; chips.appendChild(el);
         });
-        const pk = document.createElement('span'); pk.className = 'chip';
-        pk.textContent = `Peak: ${s.peak_hour_label}`; chips.appendChild(pk);
+        const extras = [
+          `Peak: ${s.peak_dow_label} ${s.peak_hour_label}`,
+          `${s.longest_streak}d streak`,
+          `${s.night_pct}% after 11 PM`,
+          `Max gap: ${s.longest_gap_label}`,
+        ];
+        extras.forEach(txt => {
+          const el = document.createElement('span'); el.className = 'chip';
+          el.textContent = txt; chips.appendChild(el);
+        });
       } else {
         document.getElementById('yrLabel').textContent = `${s.year} Summary · Home: ${s.home_name}`;
         document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
@@ -918,7 +926,7 @@
       parsedData = saved.parsedData;
       const savedMode = saved.mode || (parsedData.mode === 'whatsapp' ? 'wa' : 'map');
       switchTab(savedMode, true);
-      document.getElementById('dur').value = saved.duration || (savedMode === 'wa' ? '30' : '45');
+      document.getElementById('dur').value = saved.duration || (savedMode === 'wa' ? '40' : '45');
       document.getElementById('music').value = saved.music || (savedMode === 'wa' ? 'wrapped_beat' : 'punjabi_fast');
       document.getElementById('punch').value = saved.punchline || parsedData.stats.default_punchline || '';
       showStats(parsedData.stats);
