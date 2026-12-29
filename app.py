@@ -361,13 +361,13 @@ def admin_page(key: str = Query(...)):
     ek = html.escape(key)
     rows = []
     with LOCK:
-        items = sorted(JOBS.values(), key=lambda x: -x.get("utr_at", 0) or -x.get("created_at", 0))
+        items = sorted(JOBS.values(), key=lambda x: -(x.get("utr_at") or x.get("created_at") or 0))
     for j in items:
-        jid = html.escape(j["id"])
-        utr = html.escape(j.get("utr") or "—")
-        ps = html.escape(j.get("payment_status", "unpaid"))
-        st = html.escape(j.get("status", ""))
-        km = (j.get("stats") or {}).get("total_km", 0)
+        jid = html.escape(str(j.get("id", "")))
+        utr = html.escape(str(j.get("utr") or "—"))
+        ps = html.escape(str(j.get("payment_status") or "unpaid"))
+        st = html.escape(str(j.get("status") or ""))
+        km = int((j.get("stats") or {}).get("total_km") or 0)
         badge_col = "#42ffb2" if j.get("paid") else ("#ffe04d" if ps == "pending_verification" else "#98a9c8")
         rows.append(
             f"<div class='row'>"
