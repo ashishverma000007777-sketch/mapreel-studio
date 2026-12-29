@@ -48,7 +48,14 @@ def _load_index():
         try:
             data = json.loads(INDEX_FILE.read_text(encoding="utf-8"))
             if isinstance(data, dict):
+                # Recover jobs orphaned in queue/running by a prior restart
+                for j in data.values():
+                    if isinstance(j, dict) and j.get("status") in ("queued", "running"):
+                        j["status"] = "error"
+                        j["stage"] = "error"
+                        j["error"] = "Server restarted during render — please retry."
                 JOBS.update(data)
+                _save_index()
         except Exception:
             pass
 
@@ -142,6 +149,7 @@ def _run_render_job(job_id: str, parsed_path: Path, duration: float, music: str,
     out_mp4 = work_dir / "reel.mp4"
     wav_path = work_dir / "track.wav"
     try:
+        _update_job(job_id, status="running", stage="loading_data", progress=2)
         parsed = json.loads(parsed_path.read_text(encoding="utf-8"))
         parsed_path.unlink(missing_ok=True)
         gc.collect()
@@ -297,6 +305,10 @@ def submit_payment(job_id: str, utr: str = Form(...)):
             raise HTTPException(404, "Job not found or expired.")
         if job.get("paid"):
             return _public_job(job)
+        # Prevent reusing the exact same UTR on a different job
+        for other_id, other in JOBS.items():
+            if other_id != job_id and other.get("utr") == clean_utr:
+                raise HTTPException(409, "This UTR has already been submitted for another order.")
         job["utr"] = clean_utr
         job["utr_at"] = time.time()
         job["payment_status"] = "pending_verification"
