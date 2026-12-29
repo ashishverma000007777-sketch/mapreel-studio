@@ -143,7 +143,10 @@ def _cleanup_old_jobs():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    return (BASE / "static" / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        (BASE / "static" / "index.html").read_text(encoding="utf-8"),
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/assets/countries-50m.json")

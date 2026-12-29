@@ -184,6 +184,7 @@
         <label for="utrInput">Enter UPI UTR / Reference Number after paying</label>
         <input id="utrInput" type="text" maxlength="22" placeholder="e.g. 436123456789">
         <button id="utrBtn" class="btn">Submit UTR & Unlock HD Export</button>
+        <button id="checkPayBtn" type="button" class="btn-ghost">Already Approved? Check Unlock Status</button>
         <a id="waBtn" class="btn-ghost hidden" target="_blank" rel="noopener">Send Screenshot on WhatsApp</a>
 
         <div id="pendingBox" class="pendingNote hidden">
@@ -356,6 +357,8 @@
         applyOrderUI(order);
         if (!(order.paid && order.unlock_token)) {
           engine.startPreviewLoop();
+          if (pollTimer) clearInterval(pollTimer);
+          pollTimer = setInterval(pollOrder, 3000);
         }
       } catch (e) {
         progCard.classList.add('hidden');
@@ -397,6 +400,22 @@
         utrBtn.disabled = false;
       }
     };
+
+    document.getElementById('checkPayBtn').onclick = async () => {
+      if (!currentOrder) return;
+      clearErr();
+      const btn = document.getElementById('checkPayBtn');
+      btn.disabled = true; btn.textContent = 'Checking...';
+      try {
+        await pollOrder();
+        if (!unlockToken) showErr('Still waiting for admin approval. Try again in a moment.');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Already Approved? Check Unlock Status';
+      }
+    };
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && currentOrder && !unlockToken) pollOrder();
+    });
 
     exportBtn.onclick = async () => {
       if (!engine || !unlockToken) return;
