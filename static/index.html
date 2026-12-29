@@ -3,7 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>MapReel Studio — Turn Your Google Timeline into a 3D Map Reel</title>
+  <title>__PAGE_TITLE__</title>
+  <meta name="description" content="__PAGE_DESC__">
+  <meta name="keywords" content="whatsapp wrapped 2026, whatsapp chat wrapped generator, google maps timeline video, timeline.json to video, 3d map reel generator, instagram wrapped reel, india">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="__CANONICAL_URL__">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MapReel Studio">
+  <meta property="og:title" content="__PAGE_TITLE__">
+  <meta property="og:description" content="__PAGE_DESC__">
+  <meta property="og:url" content="__CANONICAL_URL__">
+  <meta property="og:image" content="__OG_IMAGE__">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="__PAGE_TITLE__">
+  <meta name="twitter:description" content="__PAGE_DESC__">
+  <meta name="twitter:image" content="__OG_IMAGE__">
+  <meta name="theme-color" content="#030711">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "MapReel Studio",
+        "url": "__SITE_URL__/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Android, iOS, Web Browser",
+        "description": "Turn your Google Maps Timeline.json into a 3D map reel or your WhatsApp chat .txt into a viral 2026 Wrapped video. Processed 100% locally in your browser.",
+        "offers": {
+          "@type": "Offer",
+          "price": "__PRICE_INR__",
+          "priceCurrency": "INR"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is my WhatsApp chat or Google Timeline uploaded to any server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Both your Timeline.json and WhatsApp .txt chat are parsed and rendered 100% locally inside your browser. Your private data never leaves your phone."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I create a 2026 WhatsApp Chat Wrapped video?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Open any WhatsApp chat, tap Export Chat -> Without Media to save the .txt file, upload it on the WhatsApp Wrapped tab, preview instantly, and export your HD 9:16 reel."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it support both Android and iPhone Google Maps Timeline JSON?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. MapReel Studio supports Android semanticSegments, iPhone Timeline JSON array exports with geo: coordinates, and legacy Takeout timelineObjects."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <style>
     :root {
       --bg: #030711;
@@ -341,12 +405,32 @@
       <div id="fbList" class="fbList"></div>
     </div>
 
+    <!-- SEO & FAQ -->
+    <section class="card" aria-label="Frequently Asked Questions">
+      <h2 style="font-size:18px;font-weight:900;margin-bottom:10px;">Frequently Asked Questions</h2>
+      <details class="guideBox" style="margin-top:8px;">
+        <summary>Is my WhatsApp chat or Google Timeline uploaded anywhere?</summary>
+        <p>No. Both <b>Timeline.json</b> and WhatsApp <b>.txt</b> files are parsed and rendered 100% locally inside your browser. Nothing private ever leaves your device.</p>
+      </details>
+      <details class="guideBox" style="margin-top:8px;">
+        <summary>How do I make a 2026 WhatsApp Chat Wrapped video?</summary>
+        <p>Open any WhatsApp chat → <b>Export chat → Without media</b> (takes 5 seconds), switch to the <a href="/whatsapp-wrapped" style="color:var(--cyan);">WhatsApp Wrapped</a> tab, drop the <code>.txt</code> file, preview live, and download HD for Instagram Reels.</p>
+      </details>
+      <details class="guideBox" style="margin-top:8px;">
+        <summary>Does Google Timeline Reel work for both Android and iPhone?</summary>
+        <p>Yes! <a href="/google-timeline-reel" style="color:var(--cyan);">MapReel</a> supports Android (<code>semanticSegments</code>), iPhone exports (array + <code>geo:</code> coordinates), and legacy Google Takeout files.</p>
+      </details>
+    </section>
+
     <footer>
       100% browser-side rendering · Your Timeline JSON stays cached locally until you start a new reel.<br>
       <a href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener" style="color:#5ef296;text-decoration:none;font-weight:700;">Need help? Chat on WhatsApp</a>
     </footer>
   </div>
 
+  <script>
+    window.INIT_TAB = '__INIT_TAB__';
+  </script>
   <script src="/static/mapreel.js?v=9"></script>
   <script src="/static/whatsapp.js?v=2"></script>
   <script>
@@ -420,8 +504,15 @@
         renderBtn.textContent = 'Generate Instant Preview';
       }
     }
-    tabMap.onclick = () => switchTab('map');
-    tabWa.onclick = () => switchTab('wa');
+    tabMap.onclick = () => {
+      switchTab('map');
+      try { if (location.pathname !== '/') history.replaceState(null, '', '/'); } catch (_) {}
+    };
+    tabWa.onclick = () => {
+      switchTab('wa');
+      try { if (location.pathname !== '/whatsapp-wrapped') history.replaceState(null, '', '/whatsapp-wrapped'); } catch (_) {}
+    };
+    if (window.INIT_TAB === 'wa') switchTab('wa', true);
 
     // IndexedDB cache so refresh never loses parsed Timeline, preview, or unlocked payment
     const IDB_NAME = 'mapreel_cache';

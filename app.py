@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import Body, FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 BASE = Path(__file__).parent
@@ -31,6 +31,7 @@ PRICE_INR = int(os.getenv("PRICE_INR", "49"))
 WHATSAPP_NUMBER = re.sub(r"\D", "", os.getenv("WHATSAPP_NUMBER", "7009765032"))
 if len(WHATSAPP_NUMBER) == 10:
     WHATSAPP_NUMBER = "91" + WHATSAPP_NUMBER
+SITE_URL = os.getenv("SITE_URL", "https://mapreel-studio.onrender.com").rstrip("/")
 TUTORIAL_VIDEO_URL = os.getenv(
     "TUTORIAL_VIDEO_URL",
     "https://www.youtube.com/results?search_query=how+to+export+google+maps+timeline+data+json+android+iphone",
@@ -171,13 +172,84 @@ def _cleanup_old_jobs():
             _save_index()
 
 
-@app.get("/", response_class=HTMLResponse)
-def index():
+def _render_page(
+    path: str = "/",
+    title: str = "MapReel Studio — Google Timeline Map Reel & WhatsApp Chat Wrapped 2026",
+    desc: str = "Turn your Google Maps Timeline.json into a 3D map reel or your WhatsApp chat .txt into a viral 2026 Wrapped video. 100% private in-browser render. Preview free, HD export ₹49.",
+    default_tab: str = "map",
+) -> HTMLResponse:
     page = (BASE / "static" / "index.html").read_text(encoding="utf-8")
     wa_help = f"https://wa.me/{WHATSAPP_NUMBER}?text=" + urllib.parse.quote("Hi, I need help with MapReel Studio.")
-    page = page.replace("__TUTORIAL_VIDEO_URL__", html.escape(TUTORIAL_VIDEO_URL, quote=True))
-    page = page.replace("__WHATSAPP_HELP_URL__", html.escape(wa_help, quote=True))
+    canonical = f"{SITE_URL}{path}"
+    og_image = f"{SITE_URL}/static/demo_poster.jpg"
+    repls = {
+        "__TUTORIAL_VIDEO_URL__": html.escape(TUTORIAL_VIDEO_URL, quote=True),
+        "__WHATSAPP_HELP_URL__": html.escape(wa_help, quote=True),
+        "__PAGE_TITLE__": html.escape(title, quote=True),
+        "__PAGE_DESC__": html.escape(desc, quote=True),
+        "__CANONICAL_URL__": html.escape(canonical, quote=True),
+        "__OG_IMAGE__": html.escape(og_image, quote=True),
+        "__SITE_URL__": html.escape(SITE_URL, quote=True),
+        "__PRICE_INR__": str(PRICE_INR),
+        "__INIT_TAB__": default_tab,
+    }
+    for k, v in repls.items():
+        page = page.replace(k, v)
     return HTMLResponse(page, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    return _render_page("/")
+
+
+@app.get("/whatsapp-wrapped", response_class=HTMLResponse)
+def whatsapp_wrapped_page():
+    return _render_page(
+        path="/whatsapp-wrapped",
+        title="WhatsApp Chat Wrapped 2026 Generator — Turn Your Chat into a Viral Reel",
+        desc="Create a 2026 WhatsApp Chat Wrapped video from your exported .txt file (Android & iPhone). Reply speed, who texts first, 7×24 heatmap, emojis, Green/Red Flags & Vibe Score. 100% private.",
+        default_tab="wa",
+    )
+
+
+@app.get("/google-timeline-reel", response_class=HTMLResponse)
+def timeline_reel_page():
+    return _render_page(
+        path="/google-timeline-reel",
+        title="Google Maps Timeline JSON to 3D Map Reel Generator (Android & iPhone)",
+        desc="Convert your Google Maps Timeline.json (Android semanticSegments or iPhone export) into a cinematic 9:16 3D travel map reel right in your browser. Zero uploads, instant preview.",
+        default_tab="map",
+    )
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots_txt():
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {SITE_URL}/sitemap.xml\n"
+    )
+    return PlainTextResponse(body, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    urls = [
+        (f"{SITE_URL}/", "weekly", "1.0"),
+        (f"{SITE_URL}/whatsapp-wrapped", "weekly", "0.9"),
+        (f"{SITE_URL}/google-timeline-reel", "weekly", "0.9"),
+    ]
+    items = "".join(
+        f"<url><loc>{html.escape(loc)}</loc><lastmod>{today}</lastmod>"
+        f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>"
+        for loc, freq, prio in urls
+    )
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
+    return Response(content=xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/assets/countries-50m.json")
