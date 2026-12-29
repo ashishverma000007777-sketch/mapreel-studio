@@ -206,10 +206,10 @@
       ? visitEvents
       : pathsAll.slice(0, 500).map(p => ({ lat: p[1][0][0], lon: p[1][0][1], day: p[0] }));
 
-    // Cluster into up to 18 distinct hubs (~28 km radius so nearby towns remain crisp)
+    // Cluster into up to 18 distinct hubs (~12 km radius so local towns stay distinct!)
     const grid = new Map();
     for (const v of allPts) {
-      const k = `${(Math.round(v.lat * 10) / 10).toFixed(1)},${(Math.round(v.lon * 10) / 10).toFixed(1)}`;
+      const k = `${(Math.round(v.lat * 20) / 20).toFixed(2)},${(Math.round(v.lon * 20) / 20).toFixed(2)}`;
       grid.set(k, (grid.get(k) || 0) + 1);
     }
     const sortedGrid = [...grid.entries()].sort((a, b) => b[1] - a[1]);
@@ -218,14 +218,14 @@
       const [la, lo] = k.split(',').map(Number);
       let merged = false;
       for (const h of hubsRaw) {
-        if (havKm([la, lo], [h.lat, h.lon]) <= 28) {
+        if (havKm([la, lo], [h.lat, h.lon]) <= 12) {
           h.count += cnt;
           merged = true;
           break;
         }
       }
       if (!merged) hubsRaw.push({ lat: la, lon: lo, count: cnt });
-      if (hubsRaw.length >= 28) break;
+      if (hubsRaw.length >= 36) break;
     }
     hubsRaw.sort((a, b) => b.count - a.count);
     const topHubs = hubsRaw.slice(0, 18);
@@ -255,7 +255,7 @@
       if (fromIdx === toIdx) return;
       const fromH = topHubs[fromIdx], toH = topHubs[toIdx];
       const gc = havKm([fromH.lat, fromH.lon], [toH.lat, toH.lon]);
-      if (gc < 8) return;
+      if (gc < 2.5) return;
       const isFlight = mode === 'flight' || gc > 650;
       const effMode = isFlight ? 'flight' : (mode === 'train' ? 'train' : 'car');
       const effKm = km >= gc * 0.6 ? km : gc * (isFlight ? 1.03 : 1.24);
@@ -334,19 +334,32 @@
       else if (th && th.mode === 'car' && lg.mode === 'train') th.mode = 'train';
     }
 
-    // Fine local edges (fallback when JSON only covers one home city)
-    const hEdges = [];
+    // Fine local street edges sorted chronologically for live line-by-line close-up trace!
+    let hEdges = [];
     for (const [day, pts] of pathsAll) {
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
         const dLat = Math.abs(a[0] - b[0]), dLon = Math.abs(a[1] - b[1]);
-        if (dLat + dLon <= 0.00012 || dLat > 0.04 || dLon > 0.04) continue;
-        if (Math.abs(a[0] - home.lat) <= 0.16 && Math.abs(a[1] - home.lon) <= 0.19) {
+        if (dLat + dLon <= 0.00008 || dLat > 0.065 || dLon > 0.065) continue;
+        if (Math.abs(a[0] - home.lat) <= 0.14 && Math.abs(a[1] - home.lon) <= 0.16 &&
+            Math.abs(b[0] - home.lat) <= 0.14 && Math.abs(b[1] - home.lon) <= 0.16) {
           hEdges.push([day || '2026-01-01', a[0], a[1], b[0], b[1]]);
         }
-        if (hEdges.length >= 6000) break;
       }
-      if (hEdges.length >= 6000) break;
+    }
+    if (hEdges.length > 4500) {
+      const step = hEdges.length / 4500;
+      const slim = [];
+      for (let i = 0; i < 4500; i++) slim.push(hEdges[Math.floor(i * step)]);
+      hEdges = slim;
+    }
+    // Robust 5%-95% quantile bounding box for ultra-tight local camera framing
+    let homeBounds = [home.lat - 0.06, home.lat + 0.06, home.lon - 0.07, home.lon + 0.07];
+    if (hEdges.length >= 15) {
+      const hla = hEdges.map(e => e[1]).sort((a, b) => a - b);
+      const hlo = hEdges.map(e => e[2]).sort((a, b) => a - b);
+      const q = (arr, f) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor(arr.length * f)))];
+      homeBounds = [q(hla, 0.05), q(hla, 0.95), q(hlo, 0.05), q(hlo, 0.95)];
     }
 
     const activeHubNames = new Set(legs.length ? legs.flatMap(l => [l.from, l.to]) : [home.name]);
@@ -380,6 +393,7 @@
       hubs: activeHubs,
       legs,
       home_edges: hEdges,
+      home_bounds: homeBounds,
       web_edges: [],
     };
   }
@@ -777,8 +791,13 @@
       this.music = (options && options.music) || 'cinematic';
       this.punchline = ((options && options.punchline) || parsed.stats.default_punchline || '').replace(/→/g, 'TO');
       this.totalF = Math.floor(FPS * this.dur);
-      this.introEnd = Math.min(2.2, this.dur * 0.07);
+      this.introEnd = Math.min(2.0, this.dur * 0.06);
       this.finaleStart = Math.max(this.introEnd + 4.0, this.dur - Math.min(5.0, this.dur * 0.13));
+      this.homeEdges = Array.isArray(parsed.home_edges) ? parsed.home_edges : [];
+      this.hasLocal = this.homeEdges.length >= 15;
+      this.homeBounds = Array.isArray(parsed.home_bounds) && parsed.home_bounds.length === 4
+        ? parsed.home_bounds
+        : null;
       this.vig = makeVignetteCanvas();
       this.glowCar = makeRadialGlow(148, [255, 168, 52], 0.72);
       this.glowAir = makeRadialGlow(164, [56, 215, 255], 0.65);
@@ -796,6 +815,19 @@
       this.homeName = (parsed.hubs[0] && parsed.hubs[0].name) || parsed.stats.home_name || 'HOME';
       this.totalLegKm = this.legs.reduce((s, l) => s + (l.km || 0), 0);
 
+      // Give a dedicated deep-zoom local street tracing chapter before intercity trips!
+      const bodySpanT = Math.max(1, this.finaleStart - this.introEnd);
+      if (this.hasLocal) {
+        this.localEnd = this.legs.length <= 1
+          ? this.finaleStart
+          : this.introEnd + bodySpanT * 0.28;
+      } else {
+        this.localEnd = this.introEnd;
+      }
+
+      // Precompute Mercator local edges for crisp live tracing
+      this.homeEdgesM = this.homeEdges.map(e => [e[0], ...llToM(e[1], e[2]), ...llToM(e[3], e[4])]);
+
       // Build leg paths & chronological schedule weighted toward flights & first visits
       this.legPaths = this.legs.map(l => buildLegPath(this.coords[l.from], this.coords[l.to], l.mode));
       const seenCities = new Set([this.homeName]);
@@ -806,9 +838,9 @@
         return w;
       });
       const wSum = weights.reduce((s, v) => s + v, 0) || 1;
-      const legSpanT = Math.max(1, this.finaleStart - this.introEnd);
+      const legSpanT = Math.max(0.5, this.finaleStart - this.localEnd);
       this.legWins = [];
-      let curT = this.introEnd;
+      let curT = this.localEnd;
       for (let i = 0; i < this.legs.length; i++) {
         const dt = legSpanT * (weights[i] / wSum);
         this.legWins.push([curT, curT + dt]);
@@ -850,17 +882,32 @@
     _rawCamTarget(t) {
       const [la0, la1, lo0, lo1] = this.parsed.stats.bounds;
       const midLat = (la0 + la1) * 0.5, midLon = (lo0 + lo1) * 0.5;
-      const wideSpanLon = clamp(Math.max(lo1 - lo0, (la1 - la0) * 0.82) * 1.48, 2.2, 115.0);
+      const wideSpanLon = clamp(Math.max(lo1 - lo0, (la1 - la0) * 0.82) * 1.45, 0.22, 115.0);
+      const hb = this.homeBounds;
+      const hLatMid = hb ? (hb[0] + hb[1]) * 0.5 : (this.coords[this.homeName] ? this.coords[this.homeName][0] : midLat);
+      const hLonMid = hb ? (hb[2] + hb[3]) * 0.5 : (this.coords[this.homeName] ? this.coords[this.homeName][1] : midLon);
+      const hSpan = hb ? clamp(Math.max(hb[3] - hb[2], (hb[1] - hb[0]) * 0.72) * 1.35, 0.08, 0.30) : 0.16;
 
-      if (t < this.introEnd || !this.legs.length) {
-        const home = this.coords[this.homeName] || [midLat, midLon];
-        const [mx, my] = llToM(home[0], home[1]);
-        return [mx, my, lerp(1.35, 1.55, easeIO(t / Math.max(0.5, this.introEnd)))];
+      if (t < this.introEnd) {
+        const [mx, my] = llToM(hLatMid, hLonMid);
+        const startSp = this.hasLocal ? clamp(hSpan * 0.68, 0.075, 0.14) : lerp(0.45, 0.62, easeIO(t / Math.max(0.5, this.introEnd)));
+        return [mx, my, lerp(startSp, startSp * 1.15, easeIO(t / Math.max(0.5, this.introEnd)))];
       }
-      if (t >= this.finaleStart) {
+      if (this.hasLocal && t < this.localEnd) {
+        const u = clamp01((t - this.introEnd) / Math.max(0.5, this.localEnd - this.introEnd));
+        const idx = Math.min(this.homeEdgesM.length - 1, Math.floor(u * this.homeEdgesM.length));
+        const e = this.homeEdgesM[idx];
+        const [hmx, hmy] = llToM(hLatMid, hLonMid);
+        // Smooth blend between live street tip & local city center so camera tracks smoothly!
+        const cmx = lerp(e[3], hmx, 0.45);
+        const cmy = lerp(e[4], hmy, 0.45);
+        const sp = lerp(clamp(hSpan * 0.72, 0.075, 0.16), hSpan, easeIO(u));
+        return [cmx, cmy, sp];
+      }
+      if (!this.legs.length || t >= this.finaleStart) {
         const [mx, my] = llToM(midLat, midLon);
         const u = easeIO((t - this.finaleStart) / Math.max(0.6, (this.dur - this.finaleStart) * 0.45));
-        return [mx, my, lerp(wideSpanLon * 0.82, wideSpanLon, u)];
+        return [mx, my, lerp(wideSpanLon * 0.85, wideSpanLon, u)];
       }
 
       let idx = this.legs.length - 1;
@@ -881,11 +928,12 @@
       const gc = havKm(a, b);
       let span;
       if (leg.mode === 'flight') {
-        const base = clamp(gc / 260, 2.8, 12.0);
-        const peak = clamp(gc / 115, 6.0, 28.0);
+        const base = clamp(gc / 260, 2.6, 12.0);
+        const peak = clamp(gc / 115, 5.5, 28.0);
         span = base + (peak - base) * Math.sin(Math.PI * u);
       } else {
-        span = clamp(gc / 65, 1.05, 3.6);
+        // TRUE close-up local zoom! 10km drive -> ~0.22°, 50km -> ~0.85°, 150km -> ~2.4°
+        span = clamp(gc / 55, 0.22, 2.8);
       }
       return [pmx, pmy, span];
     }
@@ -973,6 +1021,22 @@
         );
         this.patches.push(homePatch);
       }
+      // Street-level z=12 patch right over home city for TRUE full-zoom local tracing!
+      if (home) {
+        const hb = this.homeBounds || [home.lat - 0.08, home.lat + 0.08, home.lon - 0.09, home.lon + 0.09];
+        const padLat = Math.max(0.05, (hb[1] - hb[0]) * 0.25);
+        const padLon = Math.max(0.06, (hb[3] - hb[2]) * 0.25);
+        if (onStatus) onStatus('Loading street-level local city map (z=12)...');
+        const streetPatch = await buildTerrainPatch(
+          clamp(hb[0] - padLat, -68, 72),
+          clamp(hb[1] + padLat, -68, 72),
+          clamp(hb[2] - padLon, -175, 175),
+          clamp(hb[3] + padLon, -175, 175),
+          12,
+          { maxTiles: 36, useRoads: true, reliefPow: 2.2, featherPx: 64 }
+        );
+        this.patches.push(streetPatch);
+      }
       // On wide multi-country trips, also add a crisp z=7 terrain+road patch on the farthest hub cluster!
       if (home && span > 18 && this.parsed.hubs.length >= 2) {
         let farHub = home, farD = 0;
@@ -1010,6 +1074,7 @@
       for (const p of this.patches) {
         if (spanLon > 30 && p.z >= 7) continue;
         if (spanLon > 14 && p.z >= 9) continue;
+        if (spanLon > 1.3 && p.z >= 12) continue;
         const ix0 = Math.max(vx0, p.mx0), ix1 = Math.min(vx1, p.mx1);
         const iy0 = Math.max(vy0, p.my0), iy1 = Math.min(vy1, p.my1);
         if (ix1 <= ix0 || iy1 <= iy0) continue;
@@ -1097,9 +1162,52 @@
         ctx.restore();
       }
 
-      // 3) Chronological route trails (STRICTLY line-by-line!)
+      // 3) Live local street-by-street GPS trace + chronological intercity route trails!
       let activeIdx = null, activeU = 0, activePos = null, activeAng = 0, activeMode = 'car';
+      let isLocalPhase = false, localDay = '', localCur = 0, localU = 0;
       let kmSum = 0;
+
+      if (this.hasLocal && t >= this.introEnd) {
+        const lu = t < this.localEnd
+          ? clamp01((t - this.introEnd) / Math.max(0.5, this.localEnd - this.introEnd))
+          : 1.0;
+        isLocalPhase = t < this.localEnd;
+        localU = lu;
+        localCur = Math.max(0, Math.min(this.homeEdgesM.length, Math.floor(lu * this.homeEdgesM.length)));
+        if (localCur > 0) {
+          localDay = this.homeEdgesM[Math.min(this.homeEdgesM.length - 1, localCur - 1)][0];
+        }
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // Draw crisp glowing local street web (bright during local zoom, softer underneath wide view)
+        const alphaGlow = isLocalPhase ? 0.42 : (spanLon < 1.2 ? 0.30 : 0.16);
+        const alphaCore = isLocalPhase ? 0.94 : (spanLon < 1.2 ? 0.72 : 0.40);
+        const wGlow = isLocalPhase ? 5.8 : 3.2;
+        const wCore = isLocalPhase ? 2.4 : 1.3;
+        ctx.beginPath();
+        for (let k = 0; k < localCur; k++) {
+          const e = this.homeEdgesM[k];
+          const [x1, y1] = toPx(e[1], e[2]);
+          const [x2, y2] = toPx(e[3], e[4]);
+          if ((x1 < -40 && x2 < -40) || (x1 > W + 40 && x2 > W + 40) || (y1 < -40 && y2 < -40) || (y1 > H + 40 && y2 > H + 40)) continue;
+          ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        }
+        ctx.strokeStyle = `rgba(255,168,40,${alphaGlow})`; ctx.lineWidth = wGlow; ctx.stroke();
+        ctx.strokeStyle = `rgba(255,232,130,${alphaCore})`; ctx.lineWidth = wCore; ctx.stroke();
+
+        // Highlight active local street car tip!
+        if (isLocalPhase && localCur > 0) {
+          const head = this.homeEdgesM[Math.min(this.homeEdgesM.length - 1, localCur - 1)];
+          const p0 = toPx(head[1], head[2]);
+          const p1 = toPx(head[3], head[4]);
+          activePos = p1;
+          activeAng = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI;
+          activeMode = 'car';
+        }
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -1212,8 +1320,12 @@
       let titleTxt = this.homeName.toUpperCase();
       let subTxt = `${titleCase(this.homeName)} · Journey Begins`;
       if (isFinale) {
-        titleTxt = `${this.parsed.hubs.length} CITIES`;
+        const hc = this.parsed.hubs.length;
+        titleTxt = `${hc} ${hc === 1 ? 'CITY' : 'CITIES'}`;
         subTxt = `${st.trips} trips  ·  ${st.flights} flights`;
+      } else if (isLocalPhase) {
+        titleTxt = this.homeName.toUpperCase();
+        subTxt = `${fmtShortDate(localDay) ? fmtShortDate(localDay) + ' · ' : ''}LOCAL ROUTES (${localCur.toLocaleString()} / ${this.homeEdgesM.length.toLocaleString()})`;
       } else if (activeIdx !== null) {
         const lg = this.legs[activeIdx];
         titleTxt = lg.to.toUpperCase();
@@ -1250,7 +1362,13 @@
       ctx.restore();
 
       // 10) Bottom odometer + timeline progress bar OR Finale stats card
-      const scaledKm = this.totalLegKm > 0 ? st.total_km * (kmSum / this.totalLegKm) : st.total_km * clamp01(t / this.finaleStart);
+      const scaledKm = (t < this.introEnd)
+        ? 0
+        : (isLocalPhase
+          ? st.total_km * (this.legs.length <= 1 ? localU : 0.22 * localU)
+          : (this.totalLegKm > 0
+            ? (this.hasLocal ? st.total_km * (0.22 + 0.78 * (kmSum / this.totalLegKm)) : st.total_km * (kmSum / this.totalLegKm))
+            : st.total_km * clamp01(t / this.finaleStart)));
       if (!isFinale) {
         drawShadowedText(ctx, W * 0.5, 1612, 'DISTANCE TRAVELLED', `700 21px ${FONT}`, 'rgba(242,198,98,0.94)', 'center');
         const numStr = Math.round(scaledKm).toLocaleString();
