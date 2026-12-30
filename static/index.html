@@ -19,7 +19,10 @@
   <meta name="twitter:title" content="__PAGE_TITLE__">
   <meta name="twitter:description" content="__PAGE_DESC__">
   <meta name="twitter:image" content="__OG_IMAGE__">
-  <meta name="theme-color" content="#030711">
+  <meta name="theme-color" content="#f6f2ea">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -30,7 +33,7 @@
         "url": "__SITE_URL__/",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Android, iOS, Web Browser",
-        "description": "Turn your Google Maps Timeline.json into a 3D map reel or your WhatsApp chat .txt into a viral 2026 Wrapped video. Processed 100% locally in your browser.",
+        "description": "Turn your Google Maps Timeline.json into a 3D map reel or your WhatsApp chat .txt into a 2026 recap video. Processed locally in your browser.",
         "offers": {
           "@type": "Offer",
           "price": "__PRICE_INR__",
@@ -45,7 +48,7 @@
             "name": "Is my WhatsApp chat or Google Timeline uploaded to any server?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Both your Timeline.json and WhatsApp .txt chat are parsed and rendered 100% locally inside your browser. Your private data never leaves your phone."
+              "text": "No. Both your Timeline.json and WhatsApp .txt chat are parsed and rendered locally inside your browser. Your private data never leaves your phone."
             }
           },
           {
@@ -53,7 +56,7 @@
             "name": "How do I create a 2026 WhatsApp Chat Wrapped video?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Open any WhatsApp chat, tap Export Chat -> Without Media to save the .txt file, upload it on the WhatsApp Wrapped tab, preview instantly, and export your HD 9:16 reel."
+              "text": "Open any WhatsApp chat, tap Export Chat -> Without Media to save the .txt file, upload it on the WhatsApp Wrapped tab, preview in your browser, and export your HD 9:16 reel."
             }
           },
           {
@@ -71,412 +74,1132 @@
   </script>
   <style>
     :root {
-      --bg: #030711;
-      --card: rgba(12, 20, 38, 0.86);
-      --line: rgba(120, 190, 255, 0.2);
-      --cyan: #22e6ff;
-      --pink: #ff5c9e;
-      --gold: #ffe04d;
-      --text: #f3f7ff;
-      --muted: #98a9c8;
+      --bg: #f6f2ea;
+      --surface: #fcfaf6;
+      --raised: #ede7dc;
+      --ink: #1c1915;
+      --ink-secondary: #574f45;
+      --ink-muted: #6f665b;
+      --line: rgba(28, 25, 21, 0.1);
+      --line-strong: rgba(28, 25, 21, 0.18);
+      --accent: #c2520a;
+      --accent-hover: #a84607;
+      --accent-soft: rgba(194, 82, 10, 0.08);
+      --positive: #15803d;
+      --positive-soft: rgba(21, 128, 61, 0.08);
+      --danger: #b91c1c;
+      --danger-soft: rgba(185, 28, 28, 0.08);
+      --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --shadow-sm: 0 1px 2px rgba(28, 25, 21, 0.05);
+      --shadow-frame: 0 20px 48px rgba(28, 25, 21, 0.14);
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      color: var(--text);
-      background:
-        radial-gradient(1200px 520px at 50% -180px, rgba(34, 148, 255, 0.35), transparent 62%),
-        radial-gradient(800px 420px at 85% 95%, rgba(255, 92, 158, 0.14), transparent 55%),
-        var(--bg);
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background-color: var(--bg);
       min-height: 100vh;
-      padding: 28px 16px 56px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 720px; margin: 0 auto; }
-    header { text-align: center; margin-bottom: 26px; }
-    .badge {
-      display: inline-block; padding: 6px 14px; border-radius: 999px;
-      border: 1px solid var(--line); background: rgba(34, 230, 255, 0.08);
-      color: var(--cyan); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+
+    button, input, select, textarea { font-family: inherit; }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Shell */
+    .shell {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* Quiet top bar with cartographic route signature */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .route-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 0;
+      width: 24px;
+      height: 12px;
+    }
+
+    .top-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      transition: color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+
+    .top-link:hover { color: var(--ink); background-color: var(--raised); }
+
+    /* Asymmetric split hero: controls left, live 3D terrain reel right */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
+      gap: 40px;
+      align-items: start;
+      margin-bottom: 40px;
+    }
+
+    .hero-head { margin-bottom: 24px; }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
       margin-bottom: 12px;
     }
-    h1 { font-size: clamp(28px, 6vw, 44px); font-weight: 900; letter-spacing: -.02em; line-height: 1.08; }
-    h1 span { color: var(--cyan); }
-    header p { color: var(--muted); margin-top: 10px; font-size: 15px; line-height: 1.5; }
-    .card {
-      background: var(--card); border: 1px solid var(--line);
-      border-radius: 20px; padding: 22px; margin-bottom: 16px;
-      backdrop-filter: blur(12px);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+
+    .kicker-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--accent);
     }
-    .drop {
-      border: 2px dashed rgba(34, 230, 255, 0.42); border-radius: 16px;
-      padding: 36px 18px; text-align: center; cursor: pointer;
-      transition: .2s ease; background: rgba(34, 230, 255, 0.03);
+
+    h1 {
+      font-size: clamp(32px, 4.4vw, 44px);
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: var(--ink);
     }
-    .drop:hover, .drop.drag { border-color: var(--cyan); background: rgba(34, 230, 255, 0.09); }
-    .drop strong { display: block; font-size: 17px; margin-bottom: 6px; }
-    .drop small { color: var(--muted); font-size: 13px; }
-    input[type=file] { display: none; }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
-    .stat {
-      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px; padding: 12px; text-align: center;
+
+    .hero-sub {
+      color: var(--ink-secondary);
+      margin-top: 12px;
+      font-size: 15px;
+      line-height: 1.55;
+      max-width: 48ch;
     }
-    .stat b { display: block; font-size: 24px; font-weight: 900; }
-    .stat span { color: var(--muted); font-size: 12px; }
-    .pink { color: var(--pink); } .cyan { color: var(--cyan); } .gold { color: var(--gold); }
-    .cities { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: #dce8ff; }
-    label { display: block; font-size: 13px; font-weight: 700; color: #cfe0ff; margin: 14px 0 6px; }
-    select, input[type=text] {
-      width: 100%; background: rgba(5, 11, 24, 0.9); color: var(--text);
-      border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; font-size: 14px;
+
+    .price-strike {
+      color: var(--ink-muted);
+      text-decoration: line-through;
+      margin-right: 4px;
     }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .btn {
-      width: 100%; margin-top: 16px; border: 0; border-radius: 14px; padding: 14px;
-      font-size: 15px; font-weight: 800; cursor: pointer; text-align: center; text-decoration: none; display: block;
-      background: linear-gradient(90deg, #00d4ff, #42ffb2); color: #03101d;
+
+    .price-live {
+      color: var(--accent);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
     }
-    .btn:disabled { opacity: .45; cursor: not-allowed; }
-    .btn-upi { background: linear-gradient(90deg, #ffe04d, #ff9f43); color: #161004; }
-    .btn-ghost {
-      display: block; text-align: center; text-decoration: none;
-      margin-top: 10px; padding: 12px 16px; border-radius: 12px; width: 100%;
-      background: rgba(255, 255, 255, 0.08); color: var(--text); font-weight: 700;
-      border: 1px solid var(--line); cursor: pointer;
-    }
-    .bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 12px 0 8px; }
-    .bar > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .2s ease; }
-    .status { font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; }
-    canvas#reelCanvas {
-      width: 100%; max-width: 340px; aspect-ratio: 9 / 16;
-      border-radius: 16px; display: block; margin: 12px auto;
-      border: 1px solid var(--line); background: #02050c;
-    }
-    .qrBox { text-align: center; background: #fff; border-radius: 16px; padding: 12px; width: 220px; margin: 14px auto; }
-    .qrBox img { width: 196px; height: 196px; display: block; margin: 0 auto; }
-    .pendingNote {
-      background: rgba(255, 224, 77, 0.1); border: 1px solid rgba(255, 224, 77, 0.4);
-      color: var(--gold); padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; text-align: center;
-    }
-    video { width: 100%; max-height: 540px; border-radius: 14px; background: #000; margin-top: 10px; }
-    .helpRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .demoBox { text-align: center; margin-bottom: 16px; }
-    .demoBox video {
-      width: 100%; max-width: 260px; aspect-ratio: 9 / 16;
-      border-radius: 18px; border: 1px solid var(--line);
-      background: #040810; display: block; margin: 10px auto 8px;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
-      object-fit: cover;
-    }
-    .demoBox small { color: var(--muted); font-size: 12px; display: block; }
-    .btn-help {
-      display: flex; align-items: center; justify-content: center; gap: 6px;
-      text-decoration: none; padding: 11px 12px; border-radius: 12px;
-      font-size: 13px; font-weight: 800; text-align: center;
-      border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: var(--text);
-    }
-    .btn-wa {
-      background: rgba(37, 211, 102, 0.16); border-color: rgba(37, 211, 102, 0.5); color: #5ef296;
-    }
-    .guideBox {
-      margin-top: 12px; padding: 12px 14px; border-radius: 12px;
-      background: rgba(34, 230, 255, 0.06); border: 1px solid rgba(34, 230, 255, 0.22);
-      font-size: 12.5px; color: #d5e4ff; line-height: 1.55;
-    }
-    .guideBox summary { cursor: pointer; font-weight: 800; color: var(--cyan); }
-    .guideBox p { margin-top: 6px; }
-    .stars { display: flex; gap: 6px; margin: 6px 0 2px; }
-    .starBtn {
-      background: rgba(255,255,255,0.06); border: 1px solid var(--line); color: var(--muted);
-      border-radius: 10px; padding: 6px 11px; font-size: 16px; cursor: pointer;
-    }
-    .starBtn.on { background: rgba(255,224,77,0.18); border-color: rgba(255,224,77,0.6); color: var(--gold); }
-    textarea {
-      width: 100%; background: rgba(5,11,24,0.9); color: var(--text);
-      border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px;
-      font-size: 14px; font-family: inherit; resize: vertical; min-height: 76px;
-    }
-    .fbList { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .fbItem {
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 14px; padding: 12px 14px;
-    }
-    .fbHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 13px; }
-    .fbText { font-size: 13.5px; color: #dce8ff; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
-    .err { color: #ff8aa8; background: rgba(255, 92, 158, 0.1); padding: 10px 14px; border-radius: 12px; font-size: 13px; margin-top: 12px; }
+
+    /* Segmented tabs */
     .tabs {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-      background: rgba(10, 17, 32, 0.9); border: 1px solid var(--line);
-      border-radius: 16px; padding: 6px; margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background-color: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 16px;
     }
+
     .tabBtn {
-      border: 0; border-radius: 12px; padding: 12px 10px;
-      font-size: 14px; font-weight: 800; cursor: pointer;
-      background: transparent; color: var(--muted); transition: .18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      background-color: transparent;
+      color: var(--ink-secondary);
+      transition: color 160ms var(--ease), background-color 160ms var(--ease), transform 120ms var(--ease);
     }
+
+    .tabBtn:hover { color: var(--ink); }
+    .tabBtn:active { transform: scale(0.985); }
+
     .tabBtn.active {
-      background: linear-gradient(90deg, #00d4ff, #42ffb2); color: #03101d;
+      background-color: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line);
     }
+
     .tabBtn.wa.active {
-      background: linear-gradient(90deg, #25d366, #c8ff00); color: #051408;
+      color: var(--positive);
     }
-    .drop.wa { border-color: rgba(37, 211, 102, 0.5); background: rgba(37, 211, 102, 0.04); }
-    .drop.wa:hover, .drop.wa.drag { border-color: #25d366; background: rgba(37, 211, 102, 0.12); }
+
+    /* Surfaces */
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stack-main {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    /* Right column: the single bright moment (3D Himalayan reel) */
+    .showcase {
+      position: sticky;
+      top: 24px;
+    }
+
+    .phone-frame {
+      background-color: #161513;
+      border-radius: 20px;
+      padding: 8px;
+      box-shadow: var(--shadow-frame);
+      max-width: 300px;
+      margin: 0 auto;
+    }
+
+    .phone-frame video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      border-radius: 12px;
+      object-fit: cover;
+      background-color: #0e0d0b;
+    }
+
+    .showcase-meta {
+      max-width: 300px;
+      margin: 12px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .showcase-meta span:first-child {
+      font-weight: 500;
+      color: var(--ink-secondary);
+    }
+
+    .route-divider {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .route-divider::before,
+    .route-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--line);
+    }
+
+    /* Upload dropzone */
+    .drop {
+      border: 1.5px dashed var(--line-strong);
+      border-radius: 12px;
+      padding: 32px 20px;
+      text-align: center;
+      cursor: pointer;
+      background-color: var(--bg);
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+
+    .drop:hover, .drop.drag {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .drop.wa:hover, .drop.wa.drag {
+      border-color: var(--positive);
+      background-color: var(--positive-soft);
+    }
+
+    .drop-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-secondary);
+      margin-bottom: 12px;
+    }
+
+    .drop strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    .drop small {
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    input[type=file] { display: none; }
+
+    /* Help row */
+    .helpRow {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn-help {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      text-decoration: none;
+      padding: 0 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+      border: 1px solid var(--line);
+      background-color: var(--surface);
+      color: var(--ink-secondary);
+      cursor: pointer;
+      transition: color 160ms var(--ease), background-color 160ms var(--ease), border-color 160ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .btn-help:hover {
+      color: var(--ink);
+      background-color: var(--raised);
+      border-color: var(--line-strong);
+    }
+
+    .btn-help:active { transform: scale(0.985); }
+
+    .btn-wa {
+      color: var(--positive);
+      border-color: rgba(21, 128, 61, 0.25);
+      background-color: var(--positive-soft);
+    }
+
+    .btn-wa:hover {
+      color: var(--positive);
+      border-color: rgba(21, 128, 61, 0.45);
+      background-color: rgba(21, 128, 61, 0.14);
+    }
+
+    .btn-accent-outline {
+      width: 100%;
+      color: var(--accent);
+      border-color: rgba(194, 82, 10, 0.28);
+      background-color: var(--accent-soft);
+    }
+
+    .btn-accent-outline:hover {
+      color: var(--accent-hover);
+      border-color: rgba(194, 82, 10, 0.45);
+      background-color: rgba(194, 82, 10, 0.12);
+    }
+
+    /* Accordions */
+    .guideBox,
     .manualBox {
-      margin-top: 12px; padding: 14px; border-radius: 14px;
-      background: rgba(255, 224, 77, 0.05); border: 1px solid rgba(255, 224, 77, 0.3);
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background-color: var(--bg);
+      border: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--ink-secondary);
+      line-height: 1.55;
     }
-    .manualBox summary { cursor: pointer; font-weight: 800; color: var(--gold); font-size: 13.5px; }
-    .stopList { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+
+    .guideBox summary,
+    .manualBox summary {
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      list-style: none;
+    }
+
+    .guideBox summary::-webkit-details-marker,
+    .manualBox summary::-webkit-details-marker { display: none; }
+
+    .guideBox summary::after,
+    .manualBox summary::after {
+      content: "+";
+      margin-left: auto;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+      font-size: 14px;
+    }
+
+    .guideBox[open] summary::after,
+    .manualBox[open] summary::after { content: "−"; }
+
+    .guideBox p,
+    .manualBox > p { margin-top: 8px; }
+
+    .guideBox code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background-color: var(--raised);
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    .guideBox a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* Forms */
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      margin: 16px 0 8px;
+    }
+
+    select, input[type=text], input[type=date], textarea {
+      width: 100%;
+      background-color: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+
+    select, input[type=text], input[type=date] { height: 44px; }
+
+    select:focus, input:focus, textarea:focus, button:focus-visible, a:focus-visible {
+      outline: 2px solid rgba(194, 82, 10, 0.35);
+      outline-offset: 1px;
+      border-color: var(--accent);
+    }
+
+    textarea { resize: vertical; min-height: 80px; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      height: 44px;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 10px;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-decoration: none;
+      background-color: var(--ink);
+      color: var(--surface);
+      transition: background-color 160ms var(--ease), opacity 160ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .btn:hover:not(:disabled) { background-color: #2f2a24; }
+    .btn:active:not(:disabled) { transform: scale(0.985); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-upi {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-upi:hover:not(:disabled) { background-color: var(--accent-hover); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      height: 40px;
+      margin-top: 8px;
+      padding: 0 16px;
+      border-radius: 10px;
+      width: 100%;
+      background-color: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid var(--line);
+      cursor: pointer;
+      transition: color 160ms var(--ease), background-color 160ms var(--ease), border-color 160ms var(--ease), transform 120ms var(--ease);
+    }
+
+    .btn-ghost:hover {
+      color: var(--ink);
+      background-color: var(--raised);
+      border-color: var(--line-strong);
+    }
+
+    .btn-ghost:active { transform: scale(0.985); }
+
+    /* Manual builder */
+    .stopList { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .stopRow {
-      display: grid; grid-template-columns: 1.4fr 0.8fr 0.9fr auto; gap: 6px; align-items: center;
+      display: grid;
+      grid-template-columns: 1.4fr 0.8fr 0.95fr 36px;
+      gap: 8px;
+      align-items: center;
     }
-    .stopRow input, .stopRow select { padding: 9px 9px; font-size: 13px; border-radius: 10px; }
+    .stopRow input, .stopRow select { height: 36px; padding: 0 8px; font-size: 13px; border-radius: 8px; }
     .stopDel {
-      border: 1px solid rgba(255, 92, 158, 0.45); background: rgba(255, 92, 158, 0.14);
-      color: #ff9ab8; border-radius: 10px; width: 34px; height: 36px; font-weight: 900; cursor: pointer;
+      border: 1px solid var(--line);
+      background-color: var(--surface);
+      color: var(--ink-muted);
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      transition: color 160ms var(--ease), border-color 160ms var(--ease), background-color 160ms var(--ease);
     }
+    .stopDel:hover {
+      color: var(--danger);
+      border-color: rgba(185, 28, 28, 0.35);
+      background-color: var(--danger-soft);
+    }
+
+    /* Section header inside cards */
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .card-head strong {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .meta-txt {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .price-pill {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Stats row */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .stat {
+      background-color: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: left;
+    }
+
+    .stat b {
+      display: block;
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.05;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+
+    .stat b.accent { color: var(--accent); }
+
+    .stat span {
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .cities { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background-color: var(--raised);
+      color: var(--ink-secondary);
+    }
+
+    /* Progress bar */
+    .bar {
+      height: 8px;
+      border-radius: 4px;
+      background-color: var(--raised);
+      overflow: hidden;
+      margin: 12px 0 8px;
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent);
+      transition: width 240ms var(--ease);
+    }
+    .status {
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Preview & checkout */
+    canvas#reelCanvas {
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 9 / 16;
+      border-radius: 12px;
+      display: block;
+      margin: 16px auto;
+      border: 1px solid var(--line);
+      background-color: #161513;
+    }
+
+    .pay-copy {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    .pay-copy b {
+      color: var(--ink);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .qrBox {
+      text-align: center;
+      background-color: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+      width: 224px;
+      margin: 16px auto 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .qrBox img {
+      width: 196px;
+      height: 196px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .pendingNote {
+      background-color: var(--accent-soft);
+      border: 1px solid rgba(194, 82, 10, 0.25);
+      color: var(--accent);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .verifiedNote {
+      font-size: 13px;
+      color: var(--positive);
+      background-color: var(--positive-soft);
+      border: 1px solid rgba(21, 128, 61, 0.25);
+      border-radius: 10px;
+      padding: 12px 16px;
+      text-align: center;
+      font-weight: 500;
+      margin-top: 12px;
+    }
+
+    #doneCard video {
+      width: 100%;
+      max-height: 520px;
+      border-radius: 12px;
+      background-color: #161513;
+      margin-top: 12px;
+      display: block;
+    }
+
+    /* Feedback */
+    .stars { display: flex; gap: 8px; }
+    .starBtn {
+      background-color: var(--bg);
+      border: 1px solid var(--line);
+      color: var(--ink-muted);
+      border-radius: 8px;
+      width: 40px;
+      height: 40px;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 140ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .starBtn.on {
+      background-color: var(--accent-soft);
+      border-color: rgba(194, 82, 10, 0.35);
+      color: var(--accent);
+    }
+
+    .fbList { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .fbItem {
+      background-color: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .fbHead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    .fbHead b { font-weight: 500; color: var(--ink); }
+    .fbText {
+      font-size: 14px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Errors */
+    .err {
+      color: var(--danger);
+      background-color: var(--danger-soft);
+      border: 1px solid rgba(185, 28, 28, 0.22);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+
+    /* FAQ heading */
+    .faq-title {
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
     .hidden { display: none; }
-    footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+
+    /* Footer */
+    footer {
+      max-width: 1040px;
+      margin: 32px auto 0;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    footer a {
+      color: var(--positive);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    footer a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+    /* Subtle entrance */
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .enter { animation: riseIn 380ms var(--ease) both; }
+    .enter-d1 { animation-delay: 50ms; }
+    .enter-d2 { animation-delay: 100ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .enter { animation: none; }
+    }
+
+    @media (max-width: 820px) {
+      .shell { padding: 16px 16px 48px; }
+      .topbar { margin-bottom: 24px; padding-bottom: 16px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 24px; }
+      .showcase { position: static; }
+      .phone-frame, .showcase-meta { max-width: 240px; }
+    }
+
     @media (max-width: 520px) {
       .row, .helpRow { grid-template-columns: 1fr; }
       .stopRow { grid-template-columns: 1fr 1fr; }
+      .grid { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+      .stat { padding: 12px; }
       .stat b { font-size: 20px; }
+      .top-link span { display: none; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div id="heroBadge" class="badge">3D Terrain Journal · Instant Browser Render</div>
-      <h1 id="heroTitle">Turn Your Year into a <span>Map Reel</span></h1>
-      <p id="heroSub">Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> Launch Offer via UPI.</p>
-    </header>
+  <div class="shell">
+    <nav class="topbar" aria-label="Primary">
+      <a class="brand" href="/">
+        <svg class="route-mark" viewBox="0 0 24 12" aria-hidden="true">
+          <circle cx="3" cy="6" r="2.5" fill="#c2520a"/>
+          <path d="M5.5 6 L10 3 L14.5 9 L18.5 6" fill="none" stroke="#1c1915" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="21" cy="6" r="2.5" fill="#1c1915"/>
+        </svg>
+        <span>MapReel Studio</span>
+      </a>
+      <a class="top-link" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        <span>WhatsApp support</span>
+      </a>
+    </nav>
 
-    <div class="tabs" role="tablist">
-      <button id="tabMap" type="button" class="tabBtn active" role="tab" aria-selected="true">🗺️ Map Reel</button>
-      <button id="tabWa" type="button" class="tabBtn wa" role="tab" aria-selected="false">💬 WhatsApp Wrapped</button>
-    </div>
-
-    <div id="mapTabBody">
-      <div class="card demoBox">
-        <strong style="font-size:14px;color:var(--gold);letter-spacing:.04em;text-transform:uppercase;">10-Sec Sample Output</strong>
-        <video src="/static/demo_10s.mp4" poster="/static/demo_poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
-        <small>3D Himalayan relief · One-by-one live route zoom · No watermark after unlock</small>
-      </div>
-
-      <div class="card">
-        <div id="drop" class="drop">
-          <strong>Drop Timeline.json here or tap to choose</strong>
-          <small>Processed 100% locally in your browser · Never uploaded to any server</small>
-          <input id="fileInput" type="file" accept=".json,application/json">
-        </div>
-        <div class="helpRow">
-          <a class="btn-help" href="__TUTORIAL_VIDEO_URL__" target="_blank" rel="noopener">▶ How to Get JSON (Video)</a>
-          <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">Need Help? WhatsApp Us</a>
-        </div>
-        <details class="guideBox">
-          <summary>Quick Steps: Where to export Timeline.json?</summary>
-          <p><b>Android:</b> Settings → Location → Location services → Timeline → Export Timeline data → Save (Downloads).</p>
-          <p><b>iPhone:</b> Google Maps → Profile icon → Settings → Location & Privacy → Export Timeline data → Save to Files.</p>
-        </details>
-        <details id="manualBox" class="manualBox">
-          <summary>📍 Location Timeline OFF? Build Manual Trip Reel (No JSON!)</summary>
-          <p style="font-size:12.5px;color:var(--muted);margin-top:6px;">Enter 2–10 cities (any town worldwide), pick Car / Train / Flight & optional dates — get the exact same 3D Map Reel!</p>
-          <div class="row" style="margin-top:4px;">
-            <div>
-              <label for="mYear">Year</label>
-              <input id="mYear" type="text" maxlength="4" value="2026" placeholder="2026">
+    <main>
+      <div class="hero-grid">
+        <div class="enter">
+          <header class="hero-head">
+            <div id="heroBadge" class="hero-kicker">
+              <span class="kicker-dot" aria-hidden="true"></span>
+              <span>Browser-side 3D terrain renderer</span>
             </div>
-            <div>
-              <label>&nbsp;</label>
-              <button id="mDemoBtn" type="button" class="btn-help" style="width:100%;cursor:pointer;border-color:rgba(255,224,77,0.5);color:var(--gold);">⚡ Quick Demo Route</button>
+            <h1 id="heroTitle">Turn your year into a map reel</h1>
+            <p id="heroSub" class="hero-sub">Your Timeline.json stays on your phone and renders directly in the browser. Preview free, export watermark-free HD for <span class="price-strike">₹99</span><span class="price-live">₹49</span> via UPI.</p>
+          </header>
+
+          <div class="tabs enter enter-d1" role="tablist">
+            <button id="tabMap" type="button" class="tabBtn active" role="tab" aria-selected="true">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+              <span>Map Reel</span>
+            </button>
+            <button id="tabWa" type="button" class="tabBtn wa" role="tab" aria-selected="false">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>WhatsApp Wrapped</span>
+            </button>
+          </div>
+
+          <div id="mapTabBody" class="enter enter-d2">
+            <div class="card">
+              <div id="drop" class="drop">
+                <div class="drop-icon" aria-hidden="true">
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </div>
+                <strong>Drop Timeline.json here or tap to choose</strong>
+                <small>Processed locally in your browser · Never uploaded</small>
+                <input id="fileInput" type="file" accept=".json,application/json">
+              </div>
+
+              <div class="helpRow">
+                <a class="btn-help" href="__TUTORIAL_VIDEO_URL__" target="_blank" rel="noopener">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  <span>How to export JSON</span>
+                </a>
+                <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                  <span>Ask on WhatsApp</span>
+                </a>
+              </div>
+
+              <details class="guideBox">
+                <summary>Where to export Timeline.json</summary>
+                <p><strong>Android:</strong> Settings → Location → Location services → Timeline → Export Timeline data → Save</p>
+                <p><strong>iPhone:</strong> Google Maps → Profile icon → Settings → Location and Privacy → Export Timeline data → Save to Files</p>
+              </details>
+
+              <details id="manualBox" class="manualBox">
+                <summary>Timeline off? Build a trip manually</summary>
+                <p>Add 2 to 10 cities anywhere in the world, choose Car, Train or Flight with optional dates, and render the same 3D map reel.</p>
+                <div class="row" style="margin-top: 8px;">
+                  <div>
+                    <label for="mYear">Year</label>
+                    <input id="mYear" type="text" maxlength="4" value="2026" placeholder="2026">
+                  </div>
+                  <div>
+                    <label>&nbsp;</label>
+                    <button id="mDemoBtn" type="button" class="btn-help btn-accent-outline" style="height: 44px;">Load sample route</button>
+                  </div>
+                </div>
+                <datalist id="citySuggest"></datalist>
+                <div id="stopList" class="stopList"></div>
+                <div class="helpRow">
+                  <button id="addStopBtn" type="button" class="btn-help">Add city stop</button>
+                  <button id="buildManualBtn" type="button" class="btn" style="margin-top: 0; height: 40px;">Build trip reel</button>
+                </div>
+              </details>
             </div>
           </div>
-          <datalist id="citySuggest"></datalist>
-          <div id="stopList" class="stopList"></div>
-          <div class="helpRow">
-            <button id="addStopBtn" type="button" class="btn-help" style="cursor:pointer;">+ Add City Stop</button>
-            <button id="buildManualBtn" type="button" class="btn" style="margin-top:0;padding:11px 12px;font-size:13.5px;">Build Trip Reel</button>
+
+          <div id="waTabBody" class="hidden">
+            <div class="card">
+              <div id="waDrop" class="drop wa">
+                <div class="drop-icon" aria-hidden="true">
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                </div>
+                <strong>Drop WhatsApp chat .txt here or tap to choose</strong>
+                <small>Private local analysis · Android and iPhone exports supported</small>
+                <input id="waFileInput" type="file" accept=".txt,text/plain">
+              </div>
+              <div class="helpRow">
+                <button id="waDemoBtn" type="button" class="btn-help">Try sample chat</button>
+                <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                  <span>Ask on WhatsApp</span>
+                </a>
+              </div>
+              <details class="guideBox" open>
+                <summary>How to export chat .txt</summary>
+                <p><strong>Android:</strong> Open chat → More (⋮) → Export chat → Without media → Save <code>.txt</code></p>
+                <p><strong>iPhone:</strong> Open chat → Contact or group name → Export chat → Without media → Save to Files (unzip if saved as <code>.zip</code>)</p>
+              </details>
+            </div>
           </div>
-        </details>
-      </div>
-    </div>
 
-    <div id="waTabBody" class="hidden">
-      <div class="card">
-        <div id="waDrop" class="drop wa">
-          <strong>Drop WhatsApp Chat .txt here or tap to choose</strong>
-          <small>100% private — your chat NEVER leaves your phone · Android & iPhone supported</small>
-          <input id="waFileInput" type="file" accept=".txt,text/plain">
+          <div id="err" class="err hidden" style="margin-bottom: 16px;"></div>
         </div>
-        <div class="helpRow">
-          <button id="waDemoBtn" type="button" class="btn-help" style="cursor:pointer;border-color:rgba(200,255,0,0.45);color:#c8ff00;">⚡ Try Sample Demo Chat</button>
-          <a class="btn-help btn-wa" href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">Need Help? WhatsApp Us</a>
+
+        <aside class="showcase enter enter-d2" aria-label="Sample 3D map reel">
+          <div class="phone-frame">
+            <video src="/static/demo_10s.mp4" poster="/static/demo_poster.jpg" autoplay muted loop playsinline preload="metadata"></video>
+          </div>
+          <div class="showcase-meta">
+            <span>10s sample output</span>
+            <span class="mono">9:16 · 3D relief</span>
+          </div>
+        </aside>
+      </div>
+
+      <div class="stack-main">
+        <div id="statsCard" class="card hidden">
+          <div class="card-head">
+            <strong id="yrLabel">Your year</strong>
+            <span id="dateRange" class="meta-txt"></span>
+          </div>
+          <div class="grid">
+            <div class="stat"><b id="sKm" class="accent">0</b><span id="sKmLbl">km travelled</span></div>
+            <div class="stat"><b id="sTrips">0</b><span id="sTripsLbl">trips</span></div>
+            <div class="stat"><b id="sEarth">0%</b><span id="sEarthLbl">around Earth</span></div>
+          </div>
+          <div class="cities" id="cityChips"></div>
+
+          <div class="row">
+            <div>
+              <label for="dur">Reel duration</label>
+              <select id="dur">
+                <option value="30">30 sec (Fast)</option>
+                <option value="45" selected>45 sec (Recommended)</option>
+                <option value="60">60 sec (Extended)</option>
+              </select>
+            </div>
+            <div>
+              <label for="music">Soundtrack</label>
+              <select id="music">
+                <option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option>
+                <option value="cinematic">Cinematic Travel Pulse</option>
+                <option value="none">No audio (Add on IG)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="headerTagWrap">
+            <label for="headerTag">Top header label</label>
+            <select id="headerTag">
+              <option value="TRAVEL JOURNAL" selected>Travel Journal</option>
+              <option value="ROAD TRIP">Road Trip</option>
+              <option value="BIKE TRIP">Bike Trip</option>
+              <option value="SOLO TRIP">Solo Trip</option>
+              <option value="FAMILY TRIP">Family Trip</option>
+              <option value="HONEYMOON">Honeymoon</option>
+              <option value="WORLD TOUR">World Tour</option>
+            </select>
+          </div>
+
+          <label for="punch">Bottom punchline</label>
+          <input id="punch" type="text" maxlength="80" placeholder="Most of those were Delhi">
+
+          <button id="renderBtn" class="btn">Generate preview</button>
         </div>
-        <details class="guideBox" open>
-          <summary>5-Second Export Steps (Super Easy!)</summary>
-          <p><b>Android:</b> Open chat → <b>⋮</b> → More → <b>Export chat</b> → <b>Without media</b> → Save `.txt`.</p>
-          <p><b>iPhone:</b> Open chat → Tap contact/group name → <b>Export chat</b> → <b>Without media</b> → Save to Files (if `.zip`, open it to get `.txt`).</p>
-        </details>
-      </div>
-    </div>
 
-    <div id="err" class="err hidden" style="margin-bottom:14px;"></div>
-
-    <div id="statsCard" class="card hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <strong id="yrLabel">Your Year</strong>
-        <span id="dateRange" style="font-size:12px;color:var(--muted);"></span>
-      </div>
-      <div class="grid">
-        <div class="stat"><b id="sKm" class="cyan">0</b><span id="sKmLbl">km travelled</span></div>
-        <div class="stat"><b id="sTrips" class="pink">0</b><span id="sTripsLbl">trips</span></div>
-        <div class="stat"><b id="sEarth" class="gold">0%</b><span id="sEarthLbl">around Earth</span></div>
-      </div>
-      <div class="cities" id="cityChips"></div>
-
-      <div class="row">
-        <div>
-          <label for="dur">Reel Duration</label>
-          <select id="dur">
-            <option value="30">30 sec (Fast)</option>
-            <option value="45" selected>45 sec (Recommended)</option>
-            <option value="60">60 sec (Extended)</option>
-          </select>
+        <div id="progCard" class="card hidden">
+          <strong id="progTitle" style="font-weight: 500; font-size: 15px;">Preparing your reel in browser</strong>
+          <div class="bar"><i id="barFill"></i></div>
+          <div class="status"><span id="stageTxt">Loading map tiles</span><span id="pctTxt" class="mono"></span></div>
         </div>
-        <div>
-          <label for="music">Soundtrack</label>
-          <select id="music">
-            <option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option>
-            <option value="cinematic">Cinematic Travel Pulse</option>
-            <option value="none">No Audio (Add on IG)</option>
-          </select>
+
+        <div id="previewCard" class="card hidden">
+          <div class="card-head">
+            <strong id="previewHeading">Live preview ready</strong>
+            <span id="priceBadge" class="price-pill">₹49</span>
+          </div>
+          <canvas id="reelCanvas"></canvas>
+
+          <div id="paySection">
+            <p class="pay-copy">
+              Order ID <b id="jobIdTxt" class="mono"></b> · Pay <b id="payAmtTxt">₹49</b> via UPI and submit your 12-digit UTR to export watermark-free HD.
+            </p>
+
+            <div class="qrBox"><img src="/static/upi_qr.png" alt="UPI QR code"></div>
+            <p class="pay-copy">Ankush Verma · UPI ID <b id="upiIdTxt" class="mono"></b></p>
+
+            <a id="upiBtn" class="btn btn-upi">Pay ₹49 via GPay / PhonePe / Paytm</a>
+
+            <label for="utrInput">UPI UTR or reference number</label>
+            <input id="utrInput" type="text" maxlength="22" placeholder="436123456789" class="mono">
+            <button id="utrBtn" class="btn">Submit UTR for HD export</button>
+            <button id="checkPayBtn" type="button" class="btn-ghost">Check approval status</button>
+            <a id="waBtn" class="btn-ghost btn-wa hidden" target="_blank" rel="noopener">Send screenshot on WhatsApp</a>
+
+            <div id="pendingBox" class="pendingNote hidden">
+              Payment submitted. Waiting for verification — HD export becomes available once approved.
+            </div>
+            <button id="clearLockBtn" type="button" class="btn-ghost">Start new reel</button>
+          </div>
+
+          <div id="unlockSection" class="hidden">
+            <p class="verifiedNote">Payment verified. Watermark-free HD export is ready.</p>
+            <button id="exportBtn" class="btn">Export and download HD video</button>
+            <div id="expProg" class="hidden" style="margin-top: 12px;">
+              <div class="bar"><i id="expBar"></i></div>
+              <div class="status"><span>Recording HD video locally (keep tab open)</span><span id="expPct" class="mono">0%</span></div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div id="headerTagWrap">
-        <label for="headerTag">Top Header Label</label>
-        <select id="headerTag">
-          <option value="TRAVEL JOURNAL" selected>TRAVEL JOURNAL</option>
-          <option value="ROAD TRIP">ROAD TRIP</option>
-          <option value="BIKE TRIP">BIKE TRIP</option>
-          <option value="SOLO TRIP">SOLO TRIP</option>
-          <option value="FAMILY TRIP">FAMILY TRIP</option>
-          <option value="HONEYMOON">HONEYMOON</option>
-          <option value="WORLD TOUR">WORLD TOUR</option>
-        </select>
-      </div>
-
-      <label for="punch">Bottom Punchline Pill</label>
-      <input id="punch" type="text" maxlength="80" placeholder="...and yes, most of those were Delhi">
-
-      <button id="renderBtn" class="btn">Generate Instant Preview</button>
-    </div>
-
-    <div id="progCard" class="card hidden">
-      <strong id="progTitle">Preparing your reel in browser...</strong>
-      <div class="bar"><i id="barFill"></i></div>
-      <div class="status"><span id="stageTxt">Loading map tiles...</span><span id="pctTxt"></span></div>
-    </div>
-
-    <!-- LIVE BROWSER PREVIEW + CANVAS (shared for preview & clean export) -->
-    <div id="previewCard" class="card hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong id="previewHeading">Live Preview Ready (No Queue!)</strong>
-        <span id="priceBadge" class="gold" style="font-weight:900;">₹49</span>
-      </div>
-      <canvas id="reelCanvas"></canvas>
-
-      <!-- LOCKED PAYWALL CONTROLS -->
-      <div id="paySection">
-        <p style="font-size:13px;color:var(--muted);text-align:center;">
-          Order ID: <b id="jobIdTxt" style="color:var(--text);"></b> · Pay <b id="payAmtTxt">₹49</b> via UPI, then submit your 12-digit UTR to unlock clean HD export.
-        </p>
-
-        <div class="qrBox"><img src="/static/upi_qr.png" alt="UPI QR Code"></div>
-        <p style="font-size:13px;color:var(--muted);text-align:center;">Ankush Verma · UPI ID: <b id="upiIdTxt" style="color:var(--text);"></b></p>
-
-        <a id="upiBtn" class="btn btn-upi">Pay ₹49 via GPay / PhonePe / Paytm</a>
-
-        <label for="utrInput">Enter UPI UTR / Reference Number after paying</label>
-        <input id="utrInput" type="text" maxlength="22" placeholder="e.g. 436123456789">
-        <button id="utrBtn" class="btn">Submit UTR & Unlock HD Export</button>
-        <button id="checkPayBtn" type="button" class="btn-ghost">Already Approved? Check Unlock Status</button>
-        <a id="waBtn" class="btn-ghost hidden" target="_blank" rel="noopener">Send Screenshot on WhatsApp</a>
-
-        <div id="pendingBox" class="pendingNote hidden">
-          Payment submitted! Waiting for verification — clean HD export will unlock automatically once approved.
+        <div id="doneCard" class="card hidden">
+          <div class="card-head">
+            <strong style="color: var(--positive);">HD reel ready to download</strong>
+          </div>
+          <video id="vid" controls playsinline></video>
+          <a id="dlLink" class="btn">Download HD video</a>
+          <button id="reExportBtn" class="btn-ghost">Export again</button>
+          <button id="clearSessionBtn" type="button" class="btn-ghost">Start new reel</button>
         </div>
-        <button id="clearLockBtn" type="button" class="btn-ghost">Start New Reel (Clear Saved)</button>
-      </div>
 
-      <!-- UNLOCKED EXPORT CONTROLS -->
-      <div id="unlockSection" class="hidden">
-        <p style="font-size:13px;color:#42ffb2;text-align:center;font-weight:700;margin-top:6px;">
-          Payment Verified! Clean HD export is unlocked (zero watermark).
-        </p>
-        <button id="exportBtn" class="btn">Export & Download Clean HD Video</button>
-        <div id="expProg" class="hidden" style="margin-top:12px;">
-          <div class="bar"><i id="expBar"></i></div>
-          <div class="status"><span>Recording clean HD video locally (keep tab open)...</span><span id="expPct">0%</span></div>
+        <div class="route-divider">community</div>
+
+        <div id="fbCard" class="card">
+          <div class="card-head">
+            <strong>Feedback and reviews</strong>
+            <span id="fbSummary" class="meta-txt"></span>
+          </div>
+          <label for="fbName">Name (optional)</label>
+          <input id="fbName" type="text" maxlength="40" placeholder="Rohit">
+          <label>Rating</label>
+          <div class="stars" id="fbStars">
+            <button type="button" class="starBtn on" data-r="1" aria-label="1 star">★</button>
+            <button type="button" class="starBtn on" data-r="2" aria-label="2 stars">★</button>
+            <button type="button" class="starBtn on" data-r="3" aria-label="3 stars">★</button>
+            <button type="button" class="starBtn on" data-r="4" aria-label="4 stars">★</button>
+            <button type="button" class="starBtn on" data-r="5" aria-label="5 stars">★</button>
+          </div>
+          <label for="fbComment">Comment</label>
+          <textarea id="fbComment" maxlength="300" placeholder="Share how your reel turned out or request a feature"></textarea>
+          <button id="fbBtn" type="button" class="btn">Post feedback</button>
+          <div id="fbMsg" class="err hidden"></div>
+          <div id="fbList" class="fbList"></div>
         </div>
-      </div>
-    </div>
 
-    <div id="doneCard" class="card hidden">
-      <strong style="color:#42ffb2;">Your Clean HD Map Reel is Ready!</strong>
-      <video id="vid" controls playsinline></video>
-      <a id="dlLink" class="btn">Download HD Video</a>
-      <button id="reExportBtn" class="btn-ghost">Export Again</button>
-      <button id="clearSessionBtn" type="button" class="btn-ghost">Done — Start New Reel</button>
-    </div>
-
-    <!-- FEEDBACK & REVIEWS -->
-    <div id="fbCard" class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <strong>Feedback & Reviews</strong>
-        <span id="fbSummary" style="font-size:12.5px;color:var(--gold);font-weight:800;"></span>
+        <section class="card" aria-label="Frequently asked questions">
+          <h2 class="faq-title">Frequently asked questions</h2>
+          <details class="guideBox">
+            <summary>Is my WhatsApp chat or Google Timeline uploaded anywhere?</summary>
+            <p>No. Both <strong>Timeline.json</strong> and WhatsApp <code>.txt</code> files are parsed and rendered locally inside your browser. Nothing private leaves your device.</p>
+          </details>
+          <details class="guideBox">
+            <summary>How do I make a 2026 WhatsApp Chat Wrapped video?</summary>
+            <p>Open any WhatsApp chat, choose Export chat then Without media, switch to the <a href="/whatsapp-wrapped">WhatsApp Wrapped</a> tab, drop the <code>.txt</code> file, preview live, and export HD for Instagram Reels.</p>
+          </details>
+          <details class="guideBox">
+            <summary>Does Google Timeline Reel work on Android and iPhone?</summary>
+            <p>Yes. <a href="/google-timeline-reel">MapReel</a> supports Android (<code>semanticSegments</code>), iPhone exports (array with <code>geo:</code> coordinates), and legacy Google Takeout files.</p>
+          </details>
+        </section>
       </div>
-      <label for="fbName">Your Name (optional)</label>
-      <input id="fbName" type="text" maxlength="40" placeholder="e.g. Rohit">
-      <label>Rating</label>
-      <div class="stars" id="fbStars">
-        <button type="button" class="starBtn on" data-r="1">★</button>
-        <button type="button" class="starBtn on" data-r="2">★</button>
-        <button type="button" class="starBtn on" data-r="3">★</button>
-        <button type="button" class="starBtn on" data-r="4">★</button>
-        <button type="button" class="starBtn on" data-r="5">★</button>
-      </div>
-      <label for="fbComment">Comment / Suggestion</label>
-      <textarea id="fbComment" maxlength="300" placeholder="Reel kaisi lagi? Koi feature chahiye ho to likho..."></textarea>
-      <button id="fbBtn" type="button" class="btn">Post Feedback</button>
-      <div id="fbMsg" class="err hidden"></div>
-      <div id="fbList" class="fbList"></div>
-    </div>
-
-    <!-- SEO & FAQ -->
-    <section class="card" aria-label="Frequently Asked Questions">
-      <h2 style="font-size:18px;font-weight:900;margin-bottom:10px;">Frequently Asked Questions</h2>
-      <details class="guideBox" style="margin-top:8px;">
-        <summary>Is my WhatsApp chat or Google Timeline uploaded anywhere?</summary>
-        <p>No. Both <b>Timeline.json</b> and WhatsApp <b>.txt</b> files are parsed and rendered 100% locally inside your browser. Nothing private ever leaves your device.</p>
-      </details>
-      <details class="guideBox" style="margin-top:8px;">
-        <summary>How do I make a 2026 WhatsApp Chat Wrapped video?</summary>
-        <p>Open any WhatsApp chat → <b>Export chat → Without media</b> (takes 5 seconds), switch to the <a href="/whatsapp-wrapped" style="color:var(--cyan);">WhatsApp Wrapped</a> tab, drop the <code>.txt</code> file, preview live, and download HD for Instagram Reels.</p>
-      </details>
-      <details class="guideBox" style="margin-top:8px;">
-        <summary>Does Google Timeline Reel work for both Android and iPhone?</summary>
-        <p>Yes! <a href="/google-timeline-reel" style="color:var(--cyan);">MapReel</a> supports Android (<code>semanticSegments</code>), iPhone exports (array + <code>geo:</code> coordinates), and legacy Google Takeout files.</p>
-      </details>
-    </section>
+    </main>
 
     <footer>
-      100% browser-side rendering · Your Timeline JSON stays cached locally until you start a new reel.<br>
-      <a href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener" style="color:#5ef296;text-decoration:none;font-weight:700;">Need help? Chat on WhatsApp</a>
+      <span>100% browser-side rendering · Timeline JSON stays cached locally until cleared</span>
+      <a href="__WHATSAPP_HELP_URL__" target="_blank" rel="noopener">Chat on WhatsApp</a>
     </footer>
   </div>
 
@@ -519,21 +1242,22 @@
     function syncControlsForTab(tab) {
       const durEl = document.getElementById('dur');
       const musEl = document.getElementById('music');
+      const badge = document.getElementById('heroBadge');
       if (tab === 'wa') {
-        document.getElementById('heroBadge').textContent = 'Chat Passport · 8 Scenes · 12+ Viral Stats';
-        document.getElementById('heroTitle').innerHTML = 'Turn Your Chat into a <span style="color:#25d366">Story Archive</span>';
-        document.getElementById('heroSub').innerHTML = '100% private in-browser <b>.txt</b> recap: live chat bubbles, who texts first, reply speed, 7×24 heatmap, emojis, Green/Red Flags & Vibe Score Passport. Unlock HD for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b>.';
+        badge.innerHTML = '<span class="kicker-dot" aria-hidden="true" style="background:#15803d"></span><span>Private chat recap · 8 scenes</span>';
+        document.getElementById('heroTitle').textContent = 'Turn your chat into a story archive';
+        document.getElementById('heroSub').innerHTML = 'Local browser recap from your <strong>.txt</strong> export: chat bubbles, reply speed, 7×24 heatmap, emojis and vibe score. Export HD for <span class="price-strike">₹99</span><span class="price-live">₹49</span>.';
         durEl.innerHTML = '<option value="32">32 sec (Snappy)</option><option value="40" selected>40 sec (Recommended)</option><option value="48">48 sec (Extended)</option>';
-        musEl.innerHTML = '<option value="wrapped_beat" selected>Emerald Synth Pop (122 BPM)</option><option value="chill">Late Night Lo-Fi Chill</option><option value="none">No Audio (Add on IG)</option>';
-        document.getElementById('punch').placeholder = 'e.g. Aarav 56% vs Riya 44% · 91/100 vibe';
+        musEl.innerHTML = '<option value="wrapped_beat" selected>Emerald Synth Pop (122 BPM)</option><option value="chill">Late Night Lo-Fi Chill</option><option value="none">No audio (Add on IG)</option>';
+        document.getElementById('punch').placeholder = 'Aarav 56% vs Riya 44% · 91/100 vibe';
         document.getElementById('headerTagWrap').classList.add('hidden');
       } else {
-        document.getElementById('heroBadge').textContent = '3D Terrain Journal · Instant Browser Render';
-        document.getElementById('heroTitle').innerHTML = 'Turn Your Year into a <span>Map Reel</span>';
-        document.getElementById('heroSub').innerHTML = 'Your <b>Timeline.json</b> stays private & renders right in your browser with live preview. Unlock clean HD export (no watermark) for <s style="opacity:.55">₹99</s> <b style="color:var(--gold)">₹49</b> Launch Offer via UPI.';
+        badge.innerHTML = '<span class="kicker-dot" aria-hidden="true"></span><span>Browser-side 3D terrain renderer</span>';
+        document.getElementById('heroTitle').textContent = 'Turn your year into a map reel';
+        document.getElementById('heroSub').innerHTML = 'Your Timeline.json stays on your phone and renders directly in the browser. Preview free, export watermark-free HD for <span class="price-strike">₹99</span><span class="price-live">₹49</span> via UPI.';
         durEl.innerHTML = '<option value="30">30 sec (Fast)</option><option value="45" selected>45 sec (Recommended)</option><option value="60">60 sec (Extended)</option>';
-        musEl.innerHTML = '<option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option><option value="cinematic">Cinematic Travel Pulse</option><option value="none">No Audio (Add on IG)</option>';
-        document.getElementById('punch').placeholder = '...and yes, most of those were Delhi';
+        musEl.innerHTML = '<option value="punjabi_fast" selected>Fast Punjabi Dhol (140 BPM)</option><option value="cinematic">Cinematic Travel Pulse</option><option value="none">No audio (Add on IG)</option>';
+        document.getElementById('punch').placeholder = 'Most of those were Delhi';
         document.getElementById('headerTagWrap').classList.remove('hidden');
       }
     }
@@ -555,7 +1279,7 @@
         parsedData = null; currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
         statsCard.classList.add('hidden'); progCard.classList.add('hidden');
         previewCard.classList.add('hidden'); doneCard.classList.add('hidden');
-        renderBtn.textContent = 'Generate Instant Preview';
+        renderBtn.textContent = 'Generate preview';
       }
     }
     tabMap.onclick = () => {
@@ -568,7 +1292,6 @@
     };
     if (window.INIT_TAB === 'wa') switchTab('wa', true);
 
-    // IndexedDB cache so refresh never loses parsed Timeline, preview, or unlocked payment
     const IDB_NAME = 'mapreel_cache';
     const IDB_STORE = 'kv';
     function openIDB() {
@@ -610,7 +1333,7 @@
         });
       } catch (_) {}
     }
-    // Per-file-hash paid license store (same JSON = free unlimited re-download; new JSON = pay again)
+
     const PAID_HASHES_KEY = 'mapreel_paid_hashes_v1';
     function getPaidHashes() {
       try { return JSON.parse(localStorage.getItem(PAID_HASHES_KEY) || '{}') || {}; } catch (_) { return {}; }
@@ -643,6 +1366,7 @@
         savedAt: Date.now(),
       });
     }
+
     function showStats(s) {
       const isWa = parsedData && parsedData.mode === 'whatsapp';
       const chips = document.getElementById('cityChips'); chips.innerHTML = '';
@@ -659,18 +1383,17 @@
           const el = document.createElement('span'); el.className = 'chip';
           el.textContent = `${c.name}: ${c.pct}% (${c.count.toLocaleString()})`; chips.appendChild(el);
         });
-        const extras = [
-          `Peak: ${s.peak_dow_label} ${s.peak_hour_label}`,
+        [
+          `Peak ${s.peak_dow_label} ${s.peak_hour_label}`,
           `${s.longest_streak}d streak`,
           `${s.night_pct}% after 11 PM`,
-          `Max gap: ${s.longest_gap_label}`,
-        ];
-        extras.forEach(txt => {
+          `Max gap ${s.longest_gap_label}`,
+        ].forEach(txt => {
           const el = document.createElement('span'); el.className = 'chip';
           el.textContent = txt; chips.appendChild(el);
         });
       } else {
-        document.getElementById('yrLabel').textContent = `${s.year} Summary · Home: ${s.home_name}`;
+        document.getElementById('yrLabel').textContent = `${s.year} summary · ${s.home_name}`;
         document.getElementById('dateRange').textContent = s.date_start ? `${s.date_start} → ${s.date_end}` : '';
         document.getElementById('sKm').textContent = s.total_km.toLocaleString();
         document.getElementById('sKmLbl').textContent = 'km travelled';
@@ -685,6 +1408,7 @@
       }
       statsCard.classList.remove('hidden');
     }
+
     function showExportedVideo(blob, ext) {
       if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
       lastBlobUrl = URL.createObjectURL(blob);
@@ -697,6 +1421,7 @@
       document.getElementById('vid').src = lastBlobUrl;
       doneCard.classList.remove('hidden');
     }
+
     async function resetAll() {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       if (engine) { engine.stopPreview(); engine = null; }
@@ -744,7 +1469,7 @@
       document.getElementById('punch').value = parsedData.stats.default_punchline || '';
       showStats(parsedData.stats);
       saveSession();
-      renderBtn.textContent = paidLic ? 'Already Paid — Generate & Download (Free)' : 'Generate Instant Preview';
+      renderBtn.textContent = paidLic ? 'Generate and download (paid)' : 'Generate preview';
     }
 
     async function handleWaFile(file) {
@@ -756,7 +1481,7 @@
       } catch (e) {
         showErr(e.message || 'Could not parse WhatsApp chat .txt file.');
       } finally {
-        strong.textContent = 'Drop WhatsApp Chat .txt here or tap to choose';
+        strong.textContent = 'Drop WhatsApp chat .txt here or tap to choose';
       }
     }
 
@@ -774,17 +1499,14 @@
         parsedData = nextParsed;
         const paidLic = getPaidLicense(parsedData.file_hash);
         if (paidLic) {
-          // Exact same JSON already paid — keep unlocked for unlimited free re-downloads!
           currentOrder = paidLic.orderId;
           currentOrderObj = paidLic.order || { id: paidLic.orderId, paid: true, unlock_token: paidLic.unlockToken };
           unlockToken = paidLic.unlockToken;
         } else if (!sameAsCurrent) {
-          // Brand-new JSON file — clear previous unlock/export so payment is required again!
           currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
           await cacheClear();
         }
         const s = parsedData.stats;
-        // Auto-select 60 sec for big 15,000+ km or multi-trip timelines so pacing stays calm & readable
         const durEl = document.getElementById('dur');
         if (s.total_km >= 15000 || s.trips >= 150 || (parsedData.legs && parsedData.legs.length >= 30)) {
           durEl.value = '60';
@@ -792,12 +1514,7 @@
         document.getElementById('punch').value = s.default_punchline || '';
         showStats(s);
         saveSession();
-        if (paidLic) {
-          clearErr();
-          renderBtn.textContent = 'Already Paid — Generate & Download (Free)';
-        } else {
-          renderBtn.textContent = 'Generate Instant Preview';
-        }
+        renderBtn.textContent = paidLic ? 'Generate and download (paid)' : 'Generate preview';
       } catch (e) {
         showErr(e.message || 'Could not parse Timeline JSON.');
       } finally {
@@ -823,7 +1540,7 @@
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         paySection.classList.add('hidden');
         unlockSection.classList.remove('hidden');
-        document.getElementById('previewHeading').textContent = 'Unlocked — Ready for Clean HD Export!';
+        document.getElementById('previewHeading').textContent = 'Ready for HD export';
         if (engine) { engine.stopPreview(); engine.renderFrame(engine.totalF - 1, false); }
       } else {
         paySection.classList.remove('hidden');
@@ -831,10 +1548,10 @@
         const pending = document.getElementById('pendingBox');
         if (j.payment_status === 'pending_verification') {
           pending.classList.remove('hidden');
-          pending.textContent = 'Payment submitted! Waiting for verification — clean HD export unlocks automatically once approved.';
+          pending.textContent = 'Payment submitted. Waiting for verification — HD export becomes available once approved.';
         } else if (j.payment_status === 'rejected') {
           pending.classList.remove('hidden');
-          pending.textContent = 'UTR could not be verified. Please double-check and re-submit your 12-digit UTR.';
+          pending.textContent = 'UTR could not be verified. Check the 12-digit number and submit again.';
         } else {
           pending.classList.add('hidden');
         }
@@ -850,7 +1567,7 @@
       previewCard.classList.add('hidden');
       doneCard.classList.add('hidden');
       document.getElementById('barFill').style.width = '20%';
-      document.getElementById('stageTxt').textContent = 'Creating order & loading map assets...';
+      document.getElementById('stageTxt').textContent = 'Creating order and loading map assets';
       document.getElementById('pctTxt').textContent = '';
 
       try {
@@ -914,7 +1631,6 @@
         const res = await fetch(`/api/jobs/${currentOrder}`);
         if (!res.ok) return;
         const j = await res.json();
-        // Never downgrade a locally unlocked paid order if Render restarted
         if (unlockToken && !j.paid) return;
         applyOrderUI(j);
       } catch (_) {}
@@ -924,7 +1640,7 @@
       if (!currentOrder) return;
       clearErr();
       const utr = document.getElementById('utrInput').value.trim();
-      if (!utr) { showErr('Please enter your 12-digit UPI UTR / Ref number.'); return; }
+      if (!utr) { showErr('Enter your 12-digit UPI UTR or reference number.'); return; }
       utrBtn.disabled = true;
       const fd = new FormData(); fd.append('utr', utr);
       try {
@@ -947,12 +1663,12 @@
       if (!currentOrder) return;
       clearErr();
       const btn = document.getElementById('checkPayBtn');
-      btn.disabled = true; btn.textContent = 'Checking...';
+      btn.disabled = true; btn.textContent = 'Checking';
       try {
         await pollOrder();
-        if (!unlockToken) showErr('Still waiting for admin approval. Try again in a moment.');
+        if (!unlockToken) showErr('Still waiting for approval. Try again shortly.');
       } finally {
-        btn.disabled = false; btn.textContent = 'Already Approved? Check Unlock Status';
+        btn.disabled = false; btn.textContent = 'Check approval status';
       }
     };
     document.addEventListener('visibilitychange', () => {
@@ -976,7 +1692,6 @@
         lastExport = { blob, ext };
         await cacheSet('export', lastExport);
         showExportedVideo(blob, ext);
-        // Trigger automatic download
         document.getElementById('dlLink').click();
       } catch (e) {
         showErr(e.message || 'Export failed.');
@@ -993,7 +1708,6 @@
     document.getElementById('clearSessionBtn').onclick = resetAll;
     document.getElementById('clearLockBtn').onclick = resetAll;
 
-    // Manual Trip Builder (for users with Google Location Timeline OFF)
     (function initManualBuilder() {
       const dl = document.getElementById('citySuggest');
       if (dl && window.MapReel && Array.isArray(MapReel.POPULAR_CITIES)) {
@@ -1007,7 +1721,7 @@
         const row = document.createElement('div'); row.className = 'stopRow';
         row.innerHTML =
           '<input type="text" class="sCity" list="citySuggest" placeholder="City (e.g. Manali)" maxlength="32">' +
-          '<select class="sMode"><option value="car">🚗 Car</option><option value="train">🚆 Train</option><option value="flight">✈️ Flight</option></select>' +
+          '<select class="sMode"><option value="car">Car</option><option value="train">Train</option><option value="flight">Flight</option></select>' +
           '<input type="date" class="sDate">' +
           '<button type="button" class="stopDel" aria-label="Remove stop">×</button>';
         row.querySelector('.sCity').value = city;
@@ -1037,8 +1751,8 @@
           mode: r.querySelector('.sMode').value,
           date: r.querySelector('.sDate').value,
         })).filter(s => s.city);
-        if (stops.length < 2) { showErr('Please enter at least 2 cities.'); return; }
-        btn.disabled = true; btn.textContent = 'Building...';
+        if (stops.length < 2) { showErr('Enter at least 2 cities.'); return; }
+        btn.disabled = true; btn.textContent = 'Building';
         try {
           if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
           if (engine) { engine.stopPreview(); engine = null; }
@@ -1054,11 +1768,11 @@
             currentOrder = paidLic.orderId;
             currentOrderObj = paidLic.order || { id: paidLic.orderId, paid: true, unlock_token: paidLic.unlockToken };
             unlockToken = paidLic.unlockToken;
-            renderBtn.textContent = 'Already Paid — Generate & Download (Free)';
+            renderBtn.textContent = 'Generate and download (paid)';
           } else if (!sameAsCurrent) {
             currentOrder = null; currentOrderObj = null; unlockToken = null; lastExport = null;
             await cacheClear();
-            renderBtn.textContent = 'Generate Instant Preview';
+            renderBtn.textContent = 'Generate preview';
           }
           document.getElementById('punch').value = parsedData.stats.default_punchline || '';
           showStats(parsedData.stats);
@@ -1067,12 +1781,11 @@
         } catch (e) {
           showErr(e.message || 'Could not build manual trip.');
         } finally {
-          btn.disabled = false; btn.textContent = 'Build Trip Reel';
+          btn.disabled = false; btn.textContent = 'Build trip reel';
         }
       };
     })();
 
-    // Feedback / Comment section
     let fbRating = 5;
     const fbStars = document.querySelectorAll('#fbStars .starBtn');
     fbStars.forEach(btn => {
@@ -1085,11 +1798,11 @@
       const list = document.getElementById('fbList');
       const sum = document.getElementById('fbSummary');
       list.innerHTML = '';
-      sum.textContent = data.count > 0 ? `★ ${data.avg_rating} · ${data.count} review${data.count === 1 ? '' : 's'}` : '';
+      sum.textContent = data.count > 0 ? `${data.avg_rating} / 5 · ${data.count} review${data.count === 1 ? '' : 's'}` : '';
       if (!data.items || !data.items.length) {
         const empty = document.createElement('p');
-        empty.style.cssText = 'font-size:13px;color:var(--muted);text-align:center;';
-        empty.textContent = 'Be the first to leave feedback!';
+        empty.style.cssText = 'font-size:13px;color:var(--ink-muted);text-align:center;';
+        empty.textContent = 'No reviews yet';
         list.appendChild(empty);
         return;
       }
@@ -1098,7 +1811,8 @@
         const head = document.createElement('div'); head.className = 'fbHead';
         const name = document.createElement('b'); name.textContent = item.name || 'Anonymous';
         const right = document.createElement('span');
-        right.style.cssText = 'color:var(--gold);font-size:12px;font-weight:700;';
+        right.className = 'mono';
+        right.style.cssText = 'color:var(--accent);font-size:12px;';
         const dt = item.created_at ? new Date(item.created_at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '';
         right.textContent = '★'.repeat(Math.max(1, Math.min(5, item.rating || 5))) + (dt ? ` · ${dt}` : '');
         head.appendChild(name); head.appendChild(right);
@@ -1120,12 +1834,12 @@
       const comment = document.getElementById('fbComment').value.trim();
       const name = document.getElementById('fbName').value.trim();
       if (comment.length < 3) {
-        msg.textContent = 'Please write at least 3 characters.';
+        msg.textContent = 'Write at least 3 characters.';
         msg.classList.remove('hidden');
         return;
       }
       const btn = document.getElementById('fbBtn');
-      btn.disabled = true; btn.textContent = 'Posting...';
+      btn.disabled = true; btn.textContent = 'Posting';
       try {
         const r = await fetch('/api/feedback', {
           method: 'POST',
@@ -1140,12 +1854,11 @@
         msg.textContent = e.message;
         msg.classList.remove('hidden');
       } finally {
-        btn.disabled = false; btn.textContent = 'Post Feedback';
+        btn.disabled = false; btn.textContent = 'Post feedback';
       }
     };
     loadFeedback();
 
-    // Restore saved session immediately after accidental browser refresh
     (async function restoreSession() {
       const saved = await cacheGet('session');
       if (!saved || !saved.parsedData) return;
@@ -1167,7 +1880,6 @@
       if (saved.order) {
         currentOrderObj = saved.order;
         currentOrder = saved.order.id;
-        // Always sync unpaid restored orders with the server's current live price!
         if (!saved.unlockToken) {
           try {
             const hRes = await fetch('/api/health');
@@ -1192,7 +1904,7 @@
           if (parsedData.file_hash) savePaidHash(parsedData.file_hash, currentOrderObj, saved.unlockToken);
         }
         progCard.classList.remove('hidden');
-        document.getElementById('stageTxt').textContent = 'Restoring your saved reel...';
+        document.getElementById('stageTxt').textContent = 'Restoring saved reel';
         document.getElementById('barFill').style.width = '50%';
         try {
           const EngineCls = (parsedData.mode === 'whatsapp') ? WhatsAppWrapped.WhatsAppReelEngine : MapReel.MapReelEngine;
